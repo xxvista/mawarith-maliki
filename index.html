@@ -1512,6 +1512,38 @@ function gfCard(r){
   o+=`</table></div><p style="margin:8px 0 0"><b>الجد يأخذ:</b> ${t.share.str()} من التركة (${t.how}).${t.tie?' وقد تساوت المقاسمة وثلث الباقي، فلا فرق بينهما.':''} ثم يُقسم الباقي بين الإخوة.</p></div>`;
   return o;
 }
+function tashStages(T){
+  if(!T||!T.blocks.some(b=>b.heads>1))return '';
+  const part=T.part,fix=part>1,ck=T.checks;
+  const bg={r:'background:#fdecea',y:'background:#fff6dc',g:'background:#e6f4ea'};
+  let o=`<h3 style="margin:14px 0 6px">جدول التصحيح المفصّل: من المسألة الأصلية إلى القسمة النهائية</h3>`;
+  o+=`<div class="tbl"><table><tr><th colspan="3">١) المسألة الأصلية${T.awl?` (بعد العول)`:T.radd?` (بعد الردّ)`:''}: من ${T.base1}</th><th colspan="2">٢) الانكسار</th><th>٣) التصحيح</th><th colspan="2">٤) القسمة النهائية</th></tr>`;
+  o+=`<tr><th>الوارث</th><th>رؤوسه</th><th>سهام الفريق</th><th>سهامه ÷ رؤوسه</th><th>هل تنقسم؟</th><th>سهامه × جزء السهم (${part})</th><th>سهام الفريق ÷ رؤوسه</th><th>سهم الفرد</th></tr>`;
+  T.blocks.forEach((b,bi)=>{
+    const c=ck[bi],n=b.members.length,rs=n>1?` rowspan="${n}"`:'';
+    const broken=!c.ok;
+    let s2;
+    if(b.heads<=1)s2=`رأس واحد: لا انكسار`;
+    else if(c.ok)s2=`تنقسم بلا كسر ✓ (${b.u1/b.heads})`;
+    else s2=`<b>لا تنقسم: انكسار ✗</b><br><span class="small">بين ${c.u} و ${c.heads}: ${c.relation}${c.relation==='توافق'?` (القاسم ${c.g}) فنأخذ وفق الرؤوس <span dir="ltr">${c.heads} ÷ ${c.g} = ${c.factor}</span>`:` فنأخذ الرؤوس كلها ${c.factor}`}</span>`;
+    const per=b.u2/b.heads;
+    b.members.forEach((m,i)=>{
+      o+=`<tr><td class="who">${m.label}${m.count>1?' ('+m.count+')':''}</td><td class="num">${m.count*m.w}</td>`;
+      if(!i)o+=`<td class="num"${rs}>${b.u1}</td><td class="num"${rs}><span dir="ltr">${b.u1} ÷ ${b.heads}</span></td><td${rs} style="${broken?bg.r:''}">${s2}</td><td class="num"${rs} style="${fix?bg.y:''}"><span dir="ltr">${b.u1} × ${part} = <b>${b.u2}</b></span></td><td class="num"${rs}><span dir="ltr">${b.u2} ÷ ${b.heads} = ${per}</span></td>`;
+      o+=`<td class="num" style="${bg.g}"><b>${m.perU}</b>${m.w>1?`<br><span class="small" dir="ltr">(${per} × ${m.w})</span>`:''}</td></tr>`;
+    });
+  });
+  if(T.restU>0)o+=`<tr><td class="who">${T.restLabel||'الباقي'}</td><td></td><td class="num">${T.restU/part}</td><td></td><td></td><td class="num"><span dir="ltr">${T.restU/part} × ${part} = <b>${T.restU}</b></span></td><td></td><td></td></tr>`;
+  o+=`<tr><th colspan="2">المجموع</th><th class="num">${T.base1}</th><th></th><th></th><th class="num"><span dir="ltr">${T.base1} × ${part} = ${T.base2}</span></th><th class="num">${T.base2}</th><th></th></tr></table></div>`;
+  const bad=T.blocks.map((b,i)=>({b,c:ck[i]})).filter(x=>!x.c.ok);
+  o+=`<ol class="small" style="margin:8px 0 0"><li><b>المسألة الأصلية:</b> أصلها ${T.asl}${T.base1!==T.asl?` وصارت ${T.base1} بعد ${T.awl?'العول':'الردّ'}`:''}، وسهام كل فريق مكتوبة في أول الجدول.</li>`;
+  if(bad.length){
+    o+=`<li><b>الانكسار:</b> ${bad.map(x=>`${x.b.members.map(m=>m.label).join(' و')}: سهامهم ${x.c.u} لا تنقسم على ${x.c.heads} رؤوس`).join('، ')}.${T.blocks.some((b,i)=>ck[i].ok&&b.heads>1)?' وبقية الفرق تنقسم سهامها.':''}</li>`;
+    o+=`<li><b>التصحيح:</b> ${bad.length>1?`الأعداد المأخوذة ${bad.map(x=>x.c.factor).join(' و')}: ${T.cfSteps.join(' ')} `:''}فجزء السهم = <b>${part}</b>، فنضرب المسألة (${T.base1}) وسهام كل فريق فيه، فتصحّ من <b>${T.base2}</b>.</li>`;
+  }else o+=`<li><b>الانكسار:</b> لا انكسار، فكل فريق تنقسم سهامه على رؤوسه، وجزء السهم 1.</li>`;
+  o+=`<li><b>القسمة النهائية:</b> نقسم سهام كل فريق بعد التصحيح على رؤوسه فيخرج سهم الرأس، والذكر في الفريق المختلط برأسين. ونصيب الوارث من التركة = سهمه ÷ ${T.base2}.</li></ol>`;
+  return o;
+}
 function tableCard(r,tza){
   let T;try{T=E.buildTable(r)}catch(e){T=null}
   if(!T||!T.consistent)return '';
@@ -1530,20 +1562,7 @@ function tableCard(r,tza){
   if(rest)o+=`<tr><td class="who"><b>${restL}</b></td><td class="num">—</td><td class="small">الباقي</td><td class="num">${T.restU/T.part}</td>${mid?`<td class="num">${T.restU/T.part}</td>`:''}${fix?`<td class="num">${T.restU}</td>`:''}${pp?'<td class="num">—</td>':''}</tr>`;
   const t0=T.blocks.reduce((s,b)=>s+b.u0,0)+(rest?T.restU/T.part:0);
   o+=`<tr><th>المجموع</th><th></th><th></th><th class="num">${t0}</th>${mid?`<th class="num">${T.base1}</th>`:''}${fix?`<th class="num">${T.base2}</th>`:''}${pp?'<th></th>':''}</tr></table></div>`;
-  if(T.checks&&T.checks.some(c=>c.heads>1)){
-    const cs=T.checks.filter(c=>c.heads>1);
-    o+=`<h3 style="margin:14px 0 6px">جدول التصحيح</h3><p class="small" style="margin:0 0 6px">نقارن سهام كل فريق (بعد ${T.awl?'العول':T.radd?'الردّ':'تحديد السهام'}) بعدد رؤوسه. فإن انقسمت بلا كسر فلا انكسار، وإلا نظرنا في العلاقة بين السهام والرؤوس.</p>`;
-    o+=`<div class="tbl"><table><tr><th>الفريق</th><th>سهامه</th><th>رؤوسه</th><th>العلاقة</th><th>القاسم المشترك</th><th>العدد المأخوذ للتصحيح</th></tr>`;
-    cs.forEach(c=>{o+=`<tr><td class="who"><b>${c.label}</b></td><td class="num">${c.u}</td><td class="num">${c.heads}</td><td>${c.ok?'انقسام (لا انكسار)':c.relation+(c.relation==='توافق'?' (نأخذ وفق الرؤوس)':' (نأخذ الرؤوس كلها)')}</td><td class="num">${c.ok?'—':(c.g>1?c.g:'1')}</td><td class="num">${c.ok?'—':c.factor}</td></tr>`});
-    o+=`</table></div>`;
-    if(fix){
-      o+=`<p style="margin:10px 0 4px"><b>جزء السهم:</b> `+(T.cfSteps.length?`نقارن الأعداد المأخوذة بعضها ببعض (تماثل، تداخل، توافق، تباين):</p><ol class="small" style="margin:0 0 6px">${T.cfSteps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol><p style="margin:0 0 6px">فجزء السهم = <b>${T.part}</b>.</p>`:`<b>${T.part}</b> (العدد المأخوذ للتصحيح).</p>`);
-      o+=`<p class="small" style="margin:0 0 6px">ثم نضرب المسألة (${T.base1}) في جزء السهم (${T.part}) فتصحّ من <b>${T.base2}</b>، ونضرب سهام كل وارث في ${T.part}، ونقسم سهام كل فريق على رؤوسه لنعرف سهم الفرد:</p>`;
-      o+=`<div class="tbl"><table><tr><th>الوارث</th><th>سهامه قبل التصحيح</th><th>× جزء السهم</th><th>سهامه بعد التصحيح</th><th>رؤوس الفريق</th><th>سهم الفرد الواحد</th></tr>`;
-      T.blocks.forEach(b=>{b.members.forEach((m,i)=>{o+=`<tr><td class="who">${m.label}${m.count>1?' ('+m.count+')':''}</td>${i?'':`<td class="num" rowspan="${b.members.length}">${b.u1}</td><td class="num" rowspan="${b.members.length}">× ${T.part}</td><td class="num" rowspan="${b.members.length}">${b.u2}</td><td class="num" rowspan="${b.members.length}">${b.heads}</td>`}<td class="num">${m.perU}</td></tr>`})});
-      o+=`</table></div>`;
-    }else o+=`<p class="small" style="margin:8px 0 0">كل فريق تنقسم سهامه على رؤوسه، فلا تحتاج المسألة إلى تصحيح وتصحّ من ${T.base2}.</p>`;
-  }
+  o+=tashStages(T);
   o+=`<details class="edu-d" open style="margin-top:12px"><summary>خطوات الحل بالتفصيل</summary><div class="edu">${T.steps.map((st,i)=>`<h4>${ar2(i+1)}. ${esc(st.title)}</h4>${st.ps.map(p=>`<p>${esc(p)}</p>`).join('')}`).join('')}</div></details></div>`;
   return o;
 }
@@ -2077,26 +2096,7 @@ const LESSONS=[
  <li><b>جزء السهم</b> هو الناتج النهائي. نضرب فيه <b>أصل المسألة</b> (بعد العول أو الردّ) فتصحّ المسألة، ونضرب فيه <b>سهام كل وارث</b>.</li>
  <li><b>سهم الفرد</b> = سهام الفريق بعد التصحيح ÷ رؤوسه (× 2 للذكر في الفريق المختلط).</li>
  <li>تحقّق: مجموع السهام بعد التصحيح = المسألة المصحَّحة.</li></ol>
- <h3>الأمثلة</h3>
- <p><b>1) انقسام (لا تصحيح):</b> أب وأم وبنتان. الأصل 6: للأب 1، وللأم 1، وللبنتين 4. البنتان رأسان، و4 ÷ 2 = 2 قسمة صحيحة، فتصحّ من 6 وللبنت الواحدة 2.</p>
- <p><b>2) توافق:</b> زوجة وستة إخوة أشقاء. الأصل 4: للزوجة 1، وللإخوة الباقي 3. السهام 3 والرؤوس 6 بينهما توافق بالثلث (القاسم 3)، فنأخذ وفق الرؤوس 6 ÷ 3 = 2. جزء السهم 2، وتصحّ من 4 × 2 = 8.</p>
- <div class="tbl"><table><tr><th>الوارث</th><th>السهام من 4</th><th>× 2</th><th>بعد التصحيح</th><th>سهم الفرد</th></tr>
- <tr><td>الزوجة</td><td class="num">1</td><td>× 2</td><td class="num">2</td><td class="num">2</td></tr>
- <tr><td>الإخوة (6)</td><td class="num">3</td><td>× 2</td><td class="num">6</td><td class="num">1</td></tr>
- <tr><th>المجموع</th><th class="num">4</th><th></th><th class="num">8</th><th></th></tr></table></div>
- <p><b>3) تباين:</b> أم وأربعة إخوة أشقاء. الأصل 6: للأم 1 (السدس)، وللإخوة الباقي 5. السهام 5 والرؤوس 4 متباينان، فنأخذ 4. جزء السهم 4، وتصحّ من 24: للأم 4، وللإخوة 20 (لكل أخ 5).</p>
- <p><b>4) فريق مختلط:</b> زوجة وابنان وبنت. الأصل 8: للزوجة 1، وللأولاد 7. الرؤوس 2 + 2 + 1 = 5، و7 مع 5 متباينان، فجزء السهم 5 وتصحّ من 40.</p>
- <div class="tbl"><table><tr><th>الوارث</th><th>السهام من 8</th><th>بعد × 5</th><th>سهم الفرد</th></tr>
- <tr><td>الزوجة</td><td class="num">1</td><td class="num">5</td><td class="num">5</td></tr>
- <tr><td>الابنان</td><td class="num" rowspan="2">7</td><td class="num" rowspan="2">35</td><td class="num">14 لكل ابن</td></tr>
- <tr><td>البنت</td><td class="num">7</td></tr>
- <tr><th>المجموع</th><th class="num">8</th><th class="num">40</th><th></th></tr></table></div>
- <p><b>5) فريقان منكسران: تماثل.</b> زوجتان وأم وأخوان شقيقان. الأصل 12: للزوجتين 3 (الربع)، وللأم 2 (السدس)، وللأخوين 7. الزوجتان: 3 على 2 تباين فنأخذ 2. الأخوان: 7 على 2 تباين فنأخذ 2. العددان 2 و2 متماثلان، فجزء السهم 2 وتصحّ من 24: للزوجتين 6 (3 لكل واحدة)، وللأم 4، وللأخوين 14 (7 لكل أخ).</p>
- <p><b>6) تداخل:</b> زوجتان وأم وأربعة إخوة أشقاء. الأصل 12: الزوجتان 3، والأم 2، والإخوة 7. الزوجتان تأخذ 2 (تباين)، والإخوة 4 (تباين). العددان 2 و4 متداخلان فنأخذ الأكبر 4، فجزء السهم 4 وتصحّ من 48: للزوجتين 12 (6 لكل واحدة)، وللأم 8، وللإخوة 28 (7 لكل أخ).</p>
- <p><b>7) تباين:</b> زوجتان وأم وخمسة إخوة أشقاء. الزوجتان 2 (تباين) والإخوة 5 (تباين). 2 و5 متباينان فجزء السهم 2 × 5 = 10 وتصحّ من 120: للزوجتين 30 (15 لكل واحدة)، وللأم 20، وللإخوة 70 (14 لكل أخ).</p>
- <p><b>8) توافق بين العددين:</b> أربع زوجات وأم وستة إخوة أشقاء. الأصل 12: الزوجات 3 والأم 2 والإخوة 7. الزوجات: 3 على 4 تباين فنأخذ 4. الإخوة: 7 على 6 تباين فنأخذ 6. العددان 4 و6 بينهما توافق بالنصف، فنضرب أحدهما في وفق الآخر: 4 × 3 = 12. جزء السهم 12 وتصحّ من 144: للزوجات 36 (9 لكل واحدة)، وللأم 24، وللإخوة 84 (14 لكل أخ).</p>
- <p><b>9) التصحيح بعد العول:</b> زوجة وأم وخمس أخوات شقيقات. الأصل 12: الزوجة 3، والأم 2، والأخوات 8. المجموع 13 فعالت إلى 13. السهام بعد العول: الأخوات 8 على 5 رؤوس تباين، فجزء السهم 5 وتصحّ المسألة من 13 × 5 = 65: للزوجة 15، وللأم 10، وللأخوات 40 (8 لكل أخت). <b>ننظر في الانكسار بعد العول أو الردّ لا قبلهما.</b></p>
- <div class="note"><b>أخطاء شائعة:</b> مقارنة السهام بالرؤوس قبل العول؛ ونسيان أن الذكر برأسين؛ وضرب السهام في عدد الرؤوس بدل جزء السهم؛ ونسيان ضرب سهام الوارث الفرد الذي لا انكسار عليه (كالأم في الأمثلة أعلاه) في جزء السهم؛ ومقارنة الأعداد الناتجة من الفريقين بالنسب الأربع قبل أخذ وفق الرؤوس. وللتجربة افتح التمارين وانقر «افتح في الحاسبة» فيظهر جدول التصحيح.</div>`,
+ <h3>كيف نقرأ جدول التصحيح؟</h3><p>الجدول في كل مثال أدناه بأربع مراحل متتابعة تُقرأ من اليمين إلى اليسار: <b>(١) المسألة الأصلية</b> بسهام كل فريق، ثم <b>(٢) الانكسار</b> وفيه نقسم سهام الفريق على رؤوسه (والخلية الحمراء تدل على انكسار)، ثم <b>(٣) التصحيح</b> وفيه نضرب السهام في جزء السهم (الخلية الصفراء)، ثم <b>(٤) القسمة النهائية</b> وفيها نقسم السهام الجديدة على الرؤوس فنحصل على سهم كل فرد (الخلية الخضراء).</p><h3>الأمثلة</h3><p><b>1) انقسام (لا انكسار): أب وأم وبنتان.</b> البنتان رأسان وسهامهما 4، و4 ÷ 2 = 2 قسمة صحيحة، فلا تصحيح.</p>[[TASH:{"h":{"father":1,"mother":1,"daughters":2}}]]<p><b>2) توافق بين السهام والرؤوس: زوجة وستة إخوة أشقاء.</b> سهام الإخوة 3 ورؤوسهم 6، والقاسم المشترك 3، فنأخذ وفق الرؤوس 6 ÷ 3 = 2.</p>[[TASH:{"h":{"wives":1,"fb":6}}]]<p><b>3) تباين بين السهام والرؤوس: أم وأربعة إخوة أشقاء.</b> سهام الإخوة 5 ورؤوسهم 4، ولا قاسم مشترك بينهما، فنأخذ الرؤوس كلها 4.</p>[[TASH:{"h":{"mother":1,"fb":4}}]]<p><b>4) فريق مختلط (ذكور وإناث): زوجة وابنان وبنت.</b> رؤوس الأولاد: الابنان 4 والبنت 1، فالمجموع 5. وسهامهم 7 لا تنقسم على 5، فنأخذ 5.</p>[[TASH:{"h":{"wives":1,"sons":2,"daughters":1}}]]<p><b>5) فريقان منكسران، العددان متماثلان: زوجتان وأم وأخوان شقيقان.</b> الزوجتان تأخذان 2 والأخوان 2، والعددان 2 و2 متماثلان فنكتفي بأحدهما.</p>[[TASH:{"h":{"wives":2,"mother":1,"fb":2}}]]<p><b>6) فريقان منكسران، العددان متداخلان: زوجتان وأم وأربعة إخوة.</b> الزوجتان 2 والإخوة 4، و2 داخل في 4 فنأخذ الأكبر 4.</p>[[TASH:{"h":{"wives":2,"mother":1,"fb":4}}]]<p><b>7) فريقان منكسران، العددان متباينان: زوجتان وأم وخمسة إخوة.</b> الزوجتان 2 والإخوة 5، ولا قاسم مشترك بينهما، فنضرب 2 × 5 = 10.</p>[[TASH:{"h":{"wives":2,"mother":1,"fb":5}}]]<p><b>8) فريقان منكسران، العددان متوافقان: أربع زوجات وأم وستة إخوة.</b> الزوجات 4 والإخوة 6، والقاسم المشترك 2، فنضرب أحدهما في وفق الآخر: 4 × 3 = 12.</p>[[TASH:{"h":{"wives":4,"mother":1,"fb":6}}]]<p><b>9) التصحيح بعد العول: زوجة وأم وخمس أخوات شقيقات.</b> عالت المسألة من 12 إلى 13، ونقارن سهام الأخوات 8 برؤوسهن 5 بعد العول فتباينا، فنأخذ 5.</p>[[TASH:{"h":{"wives":1,"mother":1,"fs":5}}]]<div class="note"><b>أخطاء شائعة:</b> مقارنة السهام بالرؤوس قبل العول؛ ونسيان أن الذكر برأسين؛ وضرب السهام في عدد الرؤوس بدل جزء السهم؛ ونسيان ضرب سهام الوارث الفرد الذي لا انكسار عليه (كالأم في الأمثلة أعلاه) في جزء السهم؛ ومقارنة الأعداد الناتجة من الفريقين بالنسب الأربع قبل أخذ وفق الرؤوس. وللتجربة افتح التمارين وانقر «افتح في الحاسبة» فيظهر جدول التصحيح.</div>`,
  e:[
  {t:'mcq',q:'فريق سهامه 3 ورؤوسه 6. العلاقة بينهما:',o:['انقسام','توافق','تباين','تماثل'],a:1,w:'القاسم المشترك 3، فهو توافق، ونأخذ وفق الرؤوس: 6 ÷ 3 = 2.'},
  {t:'mcq',q:'فريق سهامه 5 ورؤوسه 4. العدد الذي نأخذه للتصحيح:',o:['1','4','5','20'],a:1,w:'متباينان فنأخذ الرؤوس كلها: 4.'},
@@ -2510,10 +2510,11 @@ function exHtml(l,i,ex){
    <div class="crow">${rows.map(r=>`<label>${r.label}${r.count>1?` (${r.count})`:''}<span class="small"> — نصيب الجميع</span><input data-k="${r.key}" placeholder="مثال 1/6" inputmode="text" dir="ltr"></label>`).join('')}${ex.base?`<label>أصل المسألة (عدد السهام)<input data-k="_base" placeholder="مثال 12" inputmode="numeric" dir="ltr"></label>`:''}</div>
    <div class="row" style="margin-top:8px"><button class="btn" data-chk="${l},${i}">تحقّق</button><button class="btn alt" data-sol="${l},${i}">الحل المفصّل</button><button class="btn alt" data-open="${l},${i}">افتح في الحاسبة</button></div><div class="fb" id="fb-${id}"></div><div id="sol-${id}"></div></div>`;
 }
+function expandLesson(h){return h.replace(/\[\[TASH:(\{.*?\})\]\]/g,(m,j)=>{try{const J=JSON.parse(j);return tashStages(E.buildTable(E.solve(Object.assign({},J.h),J.m||'A')))}catch(e){return ''}})}
 function openLesson(l){
   curL=l;const x=LESSONS[l];
   $('#lessonView').innerHTML=`<div class="row" style="margin-bottom:8px"><button class="btn alt" id="lsBack">← كل الدروس</button><button class="btn" id="chalBtn">تحدٍّ عشوائي</button></div>
-  <div class="card"><h2>الدرس ${l+1}: ${x.t}</h2><div class="edu">${x.b}</div></div>
+  <div class="card"><h2>الدرس ${l+1}: ${x.t}</h2><div class="edu">${expandLesson(x.b)}</div></div>
   <div class="card">${x.e.length?`<h2>التمارين</h2>${x.e.map((e,i)=>exHtml(l,i,e)).join('')}`:''}
   <div class="row" style="justify-content:space-between;margin-top:12px">${l>0?`<button class="btn alt" data-l="${l-1}">← الدرس السابق</button>`:'<span></span>'}${l<LESSONS.length-1?`<button class="btn" data-l="${l+1}">الدرس التالي →</button>`:'<span></span>'}</div></div>`;
   window.scrollTo({top:0,behavior:'smooth'});
