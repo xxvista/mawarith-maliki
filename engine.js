@@ -208,6 +208,7 @@ function solve(input, mode) {
     S.push('بعد الفروض: الباقي = ' + R.str() + ' من التركة. المقاسمة = ' + A.str() + '، ثلث الباقي = ' + B.str() + '، سدس المال = ' + C.str() + ' ← الأحظّ للجد: ' + how + ' (' + gfShare.str() + ').');
     out.special.push('الجد مع الإخوة');
     jaddInfo = { how };
+    out.gfTable = { F: F, R: R, units: units, hasFard: F.gt(ZERO), A: A, B: B, C: C, how: how, share: gfShare, tie: (A.cmp(B) === 0 && A.cmp(best) === 0) || (how === 'المقاسمة' && B.cmp(A) === 0) };
     give('gf', gfShare, how === 'المقاسمة' ? 'فرض وتعصيب' : 'فرض وتعصيب', 'الأحظّ له: ' + how);
     let rem2 = R.sub(gfShare); if (rem2.lt(ZERO)) rem2 = ZERO;
     const fullG = n.fb + n.fs > 0, patG = n.pb + n.ps > 0;
