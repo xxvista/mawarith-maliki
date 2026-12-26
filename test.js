@@ -139,3 +139,4 @@ t('صاوي: المالكية أخ لأب وأخوان لأم',{husband:1,mother
 t('صاوي: شبه المالكية أخ شقيق وأخوان لأم',{husband:1,mother:1,gf:1,fb:1,mb:2},'A',{husband:'1/2',mother:'1/6',gf:'1/3'});
 t('صاوي: المالكية بأخ وأخت لأم',{husband:1,mother:1,gf:1,pb:1,mb:1,ms:1},'A',{husband:'1/2',mother:'1/6',gf:'1/3'});
 t('المالكية لا تُطبَّق على قانون الأسرة',{husband:1,mother:1,gf:1,pb:1,mb:2},'C',{husband:'1/2',mother:'1/6',gf:'1/6',pb:'1/6'});
+{const r=E.solve({mother:1,gf:1,fb:5},'A');const ok=r.steps.concat(r.notes||[]).join('|').includes('المتقدمون')||JSON.stringify(r).includes('المتقدمون');console.log(ok?'PASS':'FAIL','ملاحظة المتأخرين والمتقدمين في أم وجد وإخوة');}
