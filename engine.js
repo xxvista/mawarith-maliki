@@ -110,8 +110,14 @@ function solve(input, mode) {
     if (n.gm_mm && n.gm_m) out.blocked.push({ key: 'gm_mm', reason: 'محجوبة بالجدة القربى من جهتها (أم الأم)' });
     if (n.gm_pm && n.gm_p) out.blocked.push({ key: 'gm_pm', reason: 'محجوبة بالجدة القربى من جهتها (أم الأب)' });
     if (cand.length) {
-      const mn = Math.min(...cand.map(c => c[1]));
-      cand.forEach(c => { if (c[1] > mn) out.blocked.push({ key: c[0], reason: 'محجوبة بجدة أقرب منها' }); else gmRes.push(c[0]); });
+      // الرسالة لابن أبي زيد: إن كانت الأمّية أقرب بدرجة انفردت بالسدس، وإن كانت الأبوية أقرب أو تساوتا فالسدس بينهما
+      const isM = k => k === 'gm_m' || k === 'gm_mm';
+      const mM = cand.filter(c => isM(c[0])).map(c => c[1]), mP = cand.filter(c => !isM(c[0])).map(c => c[1]);
+      const minM = mM.length ? Math.min(...mM) : 99, minP = mP.length ? Math.min(...mP) : 99;
+      cand.forEach(c => {
+        if (!isM(c[0]) && minM < minP) out.blocked.push({ key: c[0], reason: 'محجوبة بالجدة الأمّية الأقرب منها' });
+        else gmRes.push(c[0]);
+      });
     }
   }
 
