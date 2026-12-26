@@ -284,6 +284,7 @@ dl.gl{margin:0}dl.gl dt{font-weight:700;color:var(--g);margin-top:10px}dl.gl dd{
   <button data-t="rules" class="more">القواعد</button>
   <button data-t="ex" class="more">المسائل</button>
   <button data-t="refs" class="more">المراجع</button>
+  <button data-t="verify" class="more">التوثيق</button>
   <button id="moreBtn" class="morebtn" aria-expanded="false">المزيد</button>
 </nav>
 <div id="moreSheet" hidden>
@@ -292,6 +293,7 @@ dl.gl{margin:0}dl.gl dt{font-weight:700;color:var(--g);margin-top:10px}dl.gl dd{
   <button data-t="rules">قواعد المذهب</button>
   <button data-t="ex">مسائل مشهورة</button>
   <button data-t="refs">المراجع والتنبيهات</button>
+  <button data-t="verify">التوثيق: حالات التحقق من المصادر</button>
 </div>
 <main>
 
@@ -441,6 +443,15 @@ dl.gl{margin:0}dl.gl dt{font-weight:700;color:var(--g);margin-top:10px}dl.gl dd{
     <h2>مسائل مشهورة</h2>
     <p class="small">اضغط على المسألة لتُحمَّل في الحاسبة مع الصيغة المناسبة.</p>
     <div class="ex" id="exlist"></div>
+  </div>
+</section>
+
+<section id="verify" class="tab">
+  <div class="card">
+    <h2>التوثيق: حالات التحقق من المصادر</h2>
+    <p class="small">كل مجموعة عنوانها اسم مصدرها، وكل صف فيها مسألة منصوص على حكمها فيه (عدا المجموعة الأولى فهي اختبارات داخلية غير منسوبة إلى نص بعينه). يُشغَّل محرّك الحاسبة نفسه الآن في متصفحك ويقارن نتيجته بالحكم المنصوص، فلا حاجة إلى الثقة بنا: الحالة التي لا تتطابق تظهر بالأحمر. المصادر الشافعية والثانوية موسومة بذلك في عناوينها ولا تُعدّ حجة مالكية.</p>
+    <div id="vSum" class="verdict"></div>
+    <div id="vBody"></div>
   </div>
 </section>
 

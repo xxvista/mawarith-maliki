@@ -13,9 +13,9 @@ const GROUPS=[
 let mode='A',gender='m',last=null,shareH='';
 const val={};E.KEYS.forEach(k=>val[k]=0);
 const $=s=>document.querySelector(s);
-const TABS=['calc','learn','arham','takh','spec','find','rules','ex','refs'];
+const TABS=['calc','learn','arham','takh','spec','find','rules','ex','refs','verify'];
 
-function tab(t){document.querySelectorAll('.tab').forEach(e=>e.classList.toggle('on',e.id===t));document.querySelectorAll('#nav button[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===t));moreBtn.classList.toggle('on',['rules','ex','refs','spec','find'].includes(t));const ab=$('#actbar');if(ab)ab.hidden=(t!=='calc');if(window.__inited)try{history.replaceState(null,'','#'+(t==='calc'&&shareH?shareH:t))}catch(e){}
+function tab(t){document.querySelectorAll('.tab').forEach(e=>e.classList.toggle('on',e.id===t));document.querySelectorAll('#nav button[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===t));moreBtn.classList.toggle('on',['rules','ex','refs','spec','find','verify'].includes(t));if(t==='verify')try{drawVerify()}catch(e){console.error(e)}const ab=$('#actbar');if(ab)ab.hidden=(t!=='calc');if(window.__inited)try{history.replaceState(null,'','#'+(t==='calc'&&shareH?shareH:t))}catch(e){}
   if(t==='takh')drawTakh();if(t==='spec')drawSpec();if(t==='find')runFind();if(t==='learn'&&curL<0&&!chal)renderLessonList();}
 const sheet=$('#moreSheet'),moreBtn=$('#moreBtn');
 const closeSheet=()=>{sheet.hidden=true;moreBtn.setAttribute('aria-expanded','false')};
@@ -1209,6 +1209,23 @@ $('#lessonView').addEventListener('click',e=>{
 function loadCalc(h,m){E.KEYS.forEach(k=>val[k]=0);Object.assign(val,h);gender=h.husband?'f':'m';mode=m;
   $('#tzOn').checked=false;document.querySelectorAll('#gender button').forEach(bb=>bb.classList.toggle('on',bb.dataset.g===gender));drawModes();drawHeirs();tab('calc');run()}
 
+const VCASES=/*CASES*/[];
+function drawVerify(){
+  const body=$('#vBody');if(body.dataset.d)return;body.dataset.d=1;
+  const NM={A:'الأول: المذهب المالكي الأصلي',B:'الثاني: المتأخرون (مع الرد)',C:'الثالث: قانون الأسرة'};
+  const FR=k=>{try{return E.LABELS?E.LABELS[k]:k}catch(e){return k}};
+  let ok=0,tot=0;const groups=[];const idx={};
+  VCASES.forEach(c=>{let r,got={},pass=false,err='';
+    try{r=E.solve(c.i,c.m);r.heirs.forEach(h=>got[h.key]=h.share.str());if(!r.bayt.isZero())got.bayt=r.bayt.str();
+      pass=JSON.stringify(Object.keys(c.e).sort().map(k=>[k,c.e[k]]))===JSON.stringify(Object.keys(got).sort().map(k=>[k,got[k]]))}catch(e){err=String(e)}
+    tot++;if(pass)ok++;
+    const lab={};if(r)r.heirs.forEach(h=>lab[h.key]=h.label);
+    const fmt=o=>Object.keys(o).map(k=>(k==='bayt'?'بيت المال':(lab[k]||k))+' '+o[k]).join('، ');
+    if(!(c.g in idx)){idx[c.g]=groups.length;groups.push({g:c.g,rows:[]})}
+    groups[idx[c.g]].rows.push(`<tr><td>${esc(c.n)}</td><td class="small">${NM[c.m]||c.m}</td><td class="small">${esc(fmt(c.e))}</td><td style="font-weight:700;color:${pass?'#1e7a3c':'#b3261e'}">${pass?'مطابق ✓':'غير مطابق ✗'}${pass?'':'<div class="small">'+esc(err||fmt(got))+'</div>'}</td></tr>`)});
+  const sm=$('#vSum');sm.className='verdict '+(ok===tot?'ok':'bad');sm.textContent=`النتيجة: ${ok} من ${tot} حالة مطابقة للحكم المنصوص في مصدرها.`;
+  body.innerHTML=groups.map(g=>`<h3 style="margin-top:16px">${esc(g.g)}</h3><div class="tbl"><table><tr><th>المسألة</th><th>الصيغة</th><th>الحكم المنصوص (أنصبة)</th><th>نتيجة المحرّك</th></tr>${g.rows.join('')}</table></div>`).join('');
+}
 /*EXTRAS*/
 setGender();drawModes();drawHeirs();drawAr();
 const raw0=(location.hash||'').slice(1),h0=raw0.split('?')[0];tab(TABS.includes(h0)?h0:'calc');if(h0==='calc'&&raw0.includes('?'))applyQ(raw0.split('?')[1]);window.__inited=1;
