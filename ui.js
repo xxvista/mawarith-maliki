@@ -29,10 +29,10 @@ function stackify(c){c.querySelectorAll('table').forEach(tb=>{
   const h=rows[0];const ths=[...h.children];
   if(ths.length<3||!ths.every(x=>x.tagName==='TH'))return;
   tb.classList.add('stack');h.classList.add('hd');
-  const labels=ths.map(x=>x.textContent.trim());
+  const labels=ths.map(x=>x.innerHTML.replace(/<br\s*\/?>/gi,' ').replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim());
   rows.slice(1).forEach(r=>[...r.children].forEach((td,i)=>{if(td.tagName==='TD'&&labels[i])td.setAttribute('data-label',labels[i])}));
 })}
-['#out','#arOut','#tkOut','#spOut'].forEach(s=>{const el=$(s);new MutationObserver(()=>stackify(el)).observe(el,{childList:true})});
+['#out','#arOut','#tkOut','#spOut','#lessonView'].forEach(s=>{const el=$(s);if(!el)return;new MutationObserver(()=>stackify(el)).observe(el,{childList:true});stackify(el)});
 
 function drawModes(){$('#modes').innerHTML=MODES.map(m=>`<button class="mode ${m.id===mode?'on':''}" data-m="${m.id}"><b>${m.t}</b><span>${m.d}</span></button>`).join('')}
 $('#modes').onclick=e=>{const b=e.target.closest('.mode');if(!b)return;mode=b.dataset.m;if(mode==='C')val.mawla=0;drawModes();drawHeirs()};
@@ -1226,6 +1226,7 @@ function drawVerify(){
   const sm=$('#vSum');sm.className='verdict '+(ok===tot?'ok':'bad');sm.textContent=`النتيجة: ${ok} من ${tot} حالة مطابقة للحكم المنصوص في مصدرها.`;
   body.innerHTML=groups.map(g=>`<h3 style="margin-top:16px">${esc(g.g)}</h3><div class="tbl"><table><tr><th>المسألة</th><th>الصيغة</th><th>الحكم المنصوص (أنصبة)</th><th>نتيجة المحرّك</th></tr>${g.rows.join('')}</table></div>`).join('');
 }
+document.querySelectorAll('main section.tab').forEach(stackify);
 /*EXTRAS*/
 setGender();drawModes();drawHeirs();drawAr();
 const raw0=(location.hash||'').slice(1),h0=raw0.split('?')[0];tab(TABS.includes(h0)?h0:'calc');if(h0==='calc'&&raw0.includes('?'))applyQ(raw0.split('?')[1]);window.__inited=1;
