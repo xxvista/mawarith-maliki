@@ -206,3 +206,12 @@ tkh('الزرقاني على خليل (ص408) مع تصحيح البناني: خ
  {deadId:'0:fs',p2:{mother:1,husband:1,sons:1},mode:'A',links:{mother:'0:mother'}}]);
  const g=r.rows.map(x=>x.label+':'+x.u).join(',');
  console.log(r.J===288&&g==='الزوجة:60,الأم:58,الزوج:36,الابن:84,الزوج:15,الابن:35'?'PASS':'FAIL','مناسخات ثلاثة أموات (مشنان ص246): 288 والزوجة 60 والأم 10+48 والزوج 36 والابن 84 وزوج 15 وابن 35',g)}
+// الإقرار بوارث: أمثلة محمد مشنان ص278-283 وقاعدة ابن القصار (عيون الأدلة، مسألة 35 و36). تحقق برمجي.
+{const q=(name,inp,muq,acc,exp)=>{const r=E.iqrar(inp,'A',muq,acc);const g=r.errors.length?r.errors.join('|'):r.J+':'+r.rows.map(x=>x.role+x.key+x.count+'='+x.uj).join(',');
+ console.log(g===exp?'PASS':'FAIL','إقرار بوارث: '+name,g===exp?'':g+' vs '+exp)};
+ q('مشنان ص278: زوجة وأخوان وأختان، تقرّ الأختان بأخ',{wives:1,fb:2,fs:2},{fs:2},{fb:1},'32:nonewives1=8,nonefb2=8,accfb1=2,muqfs2=3');
+ q('مشنان ص279: زوج وأخ وأختان، تقرّ الأختان بأخت',{husband:1,fb:1,fs:2},{fs:2},{fs:1},'40:nonehusband1=20,nonefb1=10,muqfs2=4,accfs1=2');
+ q('مشنان ص281: زوجة وأخ وأخت، تقرّ الأخت بأخ وأخت',{wives:1,fb:1,fs:1},{fs:1},{fb:1,fs:1},'24:nonewives1=6,nonefb1=12,accfb1=2,muqfs1=3,accfs1=1');
+ q('مشنان ص283: أم وأخت لأب وعم شقيق، تقرّ الأخت لأب بأخت شقيقة وأخت لأم',{mother:1,ps:1,ufb:1},{ps:1},{fs:1,ms:1},'12:nonemother1=4,accfs1=3,muqps1=2,accms1=1,noneufb1=2');
+ q('ابن القصار (مسألة 35): ابنان يقرّ أحدهما بثالث فيعطيه ثلث ما في يده',{sons:2},{sons:1},{sons:1},'6:nonesons1=3,muqsons1=2,accsons1=1');
+ q('ابن القصار (مسألة 36): ابن وحيد يقرّ بأخ فيعطيه نصف ما في يده',{sons:1},{sons:1},{sons:1},'2:muqsons1=1,accsons1=1');}

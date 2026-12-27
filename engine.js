@@ -533,6 +533,53 @@ function takharuj(heirs, ex) {
   return res;
 }
 
+
+// ================== الإقرار بوارث (إقرار بعض الورثة بوارث آخر) ==================
+// المقرّ لا يثبت نسب المقرّ به، ولكن يعطيه من نصيبه ما كان سينقص منه لو ثبت (عيون الأدلة لابن القصار، مسألة 35 و36؛ وكتاب المواريث لمحند مشنان ص278-283).
+// الطريقة: م1 (مسألة الإنكار: يُحسب كل الورثة ولا يُحسب المقَرّ به)، م2 (مسألة الإقرار: يُحسب المقَرّ به أيضاً)،
+// ثم الجامعة: غير المقرّين يأخذون من م1، والمقرّون من م2، والمقرّ به يأخذ مجموع ما نقص من المقرّين ويُقسم على المقرّ بهم بنسبة أنصبتهم في م2.
+function iqrar(inp, mode, muq, acc) {
+  const out = { errors: [], rows: [] };
+  const base = cpy(inp), A = cpy(acc), M = cpy(muq);
+  if (!KEYS.some(k => A[k] > 0)) { out.errors.push('حدّد المقَرّ به (الوارث الذي يُقرّ به).'); return out; }
+  if (!KEYS.some(k => M[k] > 0)) { out.errors.push('حدّد المقِرّ (الوارث الذي يُقرّ).'); return out; }
+  for (const k of KEYS) { if (M[k] > base[k]) { out.errors.push('عدد المقرّين من «' + NAMES[k][0] + '» أكبر من عددهم في المسألة.'); return out; } }
+  const withAcc = {}; KEYS.forEach(k => { withAcc[k] = base[k] + A[k]; });
+  const r1 = solve(base, mode), r2 = solve(withAcc, mode);
+  if (r1.errors.length) { out.errors.push(...r1.errors.map(e => 'مسألة الإنكار: ' + e)); return out; }
+  if (r2.errors.length) { out.errors.push(...r2.errors.map(e => 'مسألة الإقرار: ' + e)); return out; }
+  const per1 = {}, per2 = {};
+  r1.heirs.forEach(h => { per1[h.key] = h.per; }); r2.heirs.forEach(h => { per2[h.key] = h.per; });
+  const get = (o, k) => o[k] || ZERO;
+  let L = ZERO; const parts = [];
+  KEYS.forEach(k => { if (M[k] > 0) { L = L.add(get(per1, k).sub(get(per2, k)).mul(M[k])); } });
+  if (!L.gt(ZERO)) { out.errors.push('لا ينقص الإقرار من نصيب المقرّ شيئاً هنا، فلا يأخذ المقَرّ به شيئاً من يده.'); return out; }
+  let sum2 = ZERO; KEYS.forEach(k => { if (A[k] > 0) sum2 = sum2.add(get(per2, k).mul(A[k])); });
+  if (sum2.isZero()) { out.errors.push('المقَرّ به محجوب في مسألة الإقرار فلا نصيب له أصلاً.'); return out; }
+  const rows = [];
+  KEYS.forEach(k => {
+    const c1 = base[k], c2 = c1 + A[k];
+    if (!c2) return;
+    const rest = c1 - M[k];
+    if (rest > 0) rows.push({ key: k, role: 'none', count: rest, m1: get(per1, k), m2: get(per2, k), fin: get(per1, k) });
+    if (M[k] > 0) rows.push({ key: k, role: 'muq', count: M[k], m1: get(per1, k), m2: get(per2, k), fin: get(per2, k) });
+    if (A[k] > 0) { const share = get(per2, k).mul(A[k]); rows.push({ key: k, role: 'acc', count: A[k], m1: ZERO, m2: get(per2, k), fin: L.mul(share).div(sum2).div(A[k]) }); }
+  });
+  rows.forEach(r => { r.label = nm(r.key, r.count); });
+  const base1 = r1.base, base2 = r2.base;
+  const lcmN = (a, b) => { const g = Number(gcd(BigInt(a), BigInt(b))); return a / g * b; };
+  let J = lcmN(base1, base2);
+  let kk = 1n; rows.forEach(r => { const v = r.fin.mul(J); kk = kk * v.d / (gcd(kk, v.d) || 1n); });
+  const t = Number(kk); J *= t;
+  rows.forEach(r => { const f = (x) => { const v = x.mul(J); return Number(v.n / v.d); }; r.u1 = f(r.m1); r.u2 = f(r.m2); r.uj = f(r.fin); });
+  const mk = (b, J2) => ({ base: b, f: J2 / b });
+  out.rows = rows; out.L = L; out.J = J; out.base1 = base1; out.base2 = base2; out.f1 = J / base1; out.f2 = J / base2; out.tashih = t;
+  out.r1 = r1; out.r2 = r2;
+  const tot = rows.reduce((a, r) => a.add(r.fin.mul(r.count)), ZERO).add(r1.bayt);
+  if (!tot.eq(ONE)) out.errors.push('تنبيه برمجي: مجموع الأنصبة ' + tot.str() + ' لا يساوي 1.');
+  return out;
+}
+
 // ================== الحالات الخاصة: الحمل والمفقود والخنثى والمناسخات ==================
 const SPEC = {
   child: ['sons', 'daughters', 'ولد للميت (ابن أو بنت)'],
@@ -937,6 +984,6 @@ function munasakhaChain(p1, m1, steps) {
   return out;
 }
 
-root.MawarithEngine = { munasakhaChain, buildTable, solve, solveTanzil, solveArham, takharuj, solveHaml, solveMafqud, solveKhuntha, munasakha, SPEC, Fr, fr, NAMES, KEYS };
+root.MawarithEngine = { munasakhaChain, buildTable, solve, solveTanzil, solveArham, takharuj, solveHaml, solveMafqud, solveKhuntha, iqrar, munasakha, SPEC, Fr, fr, NAMES, KEYS };
 if (typeof module !== 'undefined') module.exports = root.MawarithEngine;
 })(typeof window !== 'undefined' ? window : globalThis);
