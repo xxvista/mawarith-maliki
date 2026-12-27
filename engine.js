@@ -1064,12 +1064,13 @@ function munasakhaChain(p1, m1, steps) {
   const r1 = solve(p1, m1);
   if (r1.errors.length) { out.errors.push(...r1.errors.map(e => 'المسألة الأولى: ' + e)); return out; }
   const tb = r => { try { return buildTable(r); } catch (e) { return null; } };
-  const smalls = r => r.heirs.map(h => ({ key: h.key, label: h.label, count: h.count, u: Number(h.unitsPer.n / h.unitsPer.d), share: h.share.str() }));
+  const smalls = r => r.heirs.map(h => ({ key: h.key, label: h.label, count: h.count, u: Number(h.unitsPer.n / h.unitsPer.d), share: h.share.str(), kind: h.kind || '' }));
+  const blk = r => (r.blocked || []).filter(b => b && b.key).map(b => ({ key: b.key, label: b.label || NAMES[b.key][0], count: b.count || 1, reason: b.reason || '' }));
   let J = r1.base;
   let rows = r1.heirs.map(h => ({ id: '0:' + h.key, stage: 0, key: h.key, label: h.label, count: h.count, u: Number(h.unitsPer.n / h.unitsPer.d), notes: [] }));
   let baytU = Number(r1.bayt.mul(fr(J)).n / r1.bayt.mul(fr(J)).d);
   const t1 = tb(r1);
-  out.stages.push({ n: 1, title: 'المسألة الأولى', heirs: smalls(r1), base: J, kind: t1 ? t1.kind : '', asl: t1 ? t1.asl : J, baytU, snap: rows.map(r => ({ id: r.id, u: r.u, count: r.count })) });
+  out.stages.push({ n: 1, title: 'المسألة الأولى', heirs: smalls(r1), blocked: blk(r1), base: J, kind: t1 ? t1.kind : '', asl: t1 ? t1.asl : J, baytU, snap: rows.map(r => ({ id: r.id, u: r.u, count: r.count })) });
   const ORD = ['الأولى', 'الثانية', 'الثالثة', 'الرابعة', 'الخامسة'];
   for (let i = 0; i < steps.length; i++) {
     const st = steps[i], n = i + 2, nm2 = ORD[n - 1] || String(n);
@@ -1109,7 +1110,7 @@ function munasakhaChain(p1, m1, steps) {
         : 'سهامه (' + d + ') ومسألته (' + T2 + ') متباينان (لا قاسم مشترك غير 1). نضرب كل مسألته (' + T2 + ') في المسألة السابقة: ' + J + ' × ' + T2 + ' = ' + Jn + '.';
     out.stages.push({
       n, title: 'المسألة ' + nm2, deadLabel: deadLbl, deadId: dead.id, d, J, T2, relation, g, f1, f2, Jn, snap: nr.map(r => ({ id: r.id, u: r.u, count: r.count })),
-      heirs: smalls(r2), base: T2, kind: t2 ? t2.kind : '', asl: t2 ? t2.asl : T2, baytU2: b2,
+      heirs: smalls(r2), blocked: blk(r2), base: T2, kind: t2 ? t2.kind : '', asl: t2 ? t2.asl : T2, baytU2: b2,
       text: [
         'مات ' + deadLbl + ' قبل قسمة التركة. نصيبه من المسألة السابقة ' + d + ' سهماً من ' + J + '.',
         'نحلّ مسألته وحدها كأنه المتوفى الوحيد: ورثته ' + (r2.heirs.map(h => h.label + (h.count > 1 ? ' (' + h.count + ')' : '')).join('، ') || 'لا أحد') + '، وتصحّ مسألته من ' + T2 + '.',

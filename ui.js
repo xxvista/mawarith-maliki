@@ -438,21 +438,21 @@ function spHead(){
 }
 function spNet(){const M=parseFloat(($('#spMoney')||{}).value);return isFinite(M)&&M>0?M:null}
 
-var SYM_LEGEND=`<details class="note" style="margin-top:10px"><summary><b>معاني الرموز في الجداول</b></summary><div class="tbl"><table><tr><th>الرمز</th><th>معناه</th><th>أصله</th></tr>
-<tr><td>م</td><td>مسألة (م1 الأولى، م2 الثانية)</td><td>كتاب مشنان</td></tr>
-<tr><td>م.جا</td><td>المسألة الجامعة</td><td>كتاب مشنان</td></tr>
-<tr><td>ع</td><td>عاصب: يأخذ الباقي بعد أصحاب الفروض</td><td>يُفهم من السياق</td></tr>
-<tr><td>ح</td><td>محجوب: لا يرث لوجود من يحجبه</td><td>يُفهم من السياق</td></tr>
-<tr><td>ص</td><td>المصالَح: الوارث الخارج في التخارج، ويُحذف نصيبه من م2</td><td>يشرحه نص التخارج</td></tr>
-<tr><td>ق</td><td>المُقِرّ: الوارث الذي يُقرّ بوارث آخر، وتُحسب حصته في م2 بعد الإقرار</td><td>أمثلة الإقرار</td></tr>
-<tr><td>ت</td><td>تركة الميت الذي ستُقسم تركته في المرحلة التالية من المناسخة</td><td>استنتاج لم يُنصّ عليه في الصفحة، فيُراجَع</td></tr>
-<tr><td>بـا</td><td>الباقي</td><td>كتاب مشنان</td></tr>
-<tr><td>-</td><td>لا شيء له في هذه المسألة (أو ليس وارثاً بعد)</td><td>كتاب مشنان</td></tr>
-<tr><td>= ، + ، −</td><td>يساوي ، جمع ، طرح</td><td>جدول رموز الكتاب</td></tr>
-<tr><td>× ، ÷</td><td>ضرب (في الجزء المضروب) ، قسمة</td><td>جدول رموز الكتاب</td></tr>
-<tr><td>&gt; ، &lt;</td><td>أكبر من ، أصغر من</td><td>جدول رموز الكتاب</td></tr>
-<tr><td>≈</td><td>يُنزَّل منزلة / يُعتبر مثل</td><td>جدول رموز الكتاب</td></tr>
-<tr><td>←</td><td>يتحوّل إلى</td><td>جدول رموز الكتاب</td></tr></table></div></details>`;
+var SYM_LEGEND=`<details class="note" style="margin-top:10px"><summary><b>معاني الرموز والاختصارات في الجداول</b></summary><div class="tbl"><table><tr><th>الرمز</th><th>معناه</th></tr>
+<tr><td>م</td><td>مسألة (م1 الأولى، م2 الثانية، م3 الثالثة)</td></tr>
+<tr><td>م.جا</td><td>المسألة الجامعة</td></tr>
+<tr><td>ع</td><td>عاصب: يأخذ الباقي بعد أصحاب الفروض</td></tr>
+<tr><td>ح</td><td>محجوب: لا يرث لوجود من يحجبه</td></tr>
+<tr><td>ص</td><td>المصالَح: الوارث الخارج في التخارج، ويُحذف نصيبه من م2</td></tr>
+<tr><td>ق</td><td>المُقِرّ: الوارث الذي يُقرّ بوارث آخر</td></tr>
+<tr><td>ت</td><td>تركة الميت الذي ستُقسم تركته في المرحلة التالية من المناسخة</td></tr>
+<tr><td>بـا</td><td>الباقي</td></tr>
+<tr><td>-</td><td>لا شيء له في هذه المسألة (أو ليس وارثاً بعد)</td></tr>
+<tr><td>= ، + ، −</td><td>يساوي ، جمع ، طرح</td></tr>
+<tr><td>× ، ÷</td><td>ضرب ، قسمة</td></tr>
+<tr><td>&gt; ، &lt;</td><td>أكبر من ، أصغر من</td></tr>
+<tr><td>≈</td><td>يُنزَّل منزلة / يُعتبر مثل</td></tr>
+<tr><td>←</td><td>يتحوّل إلى</td></tr></table></div></details>`;
 function iqPicker(w,gi){
   const st=sp.iq.groups[gi][w];
   return GROUPS.filter(g=>g[0]!=='العصبات الأبعد').map(([t,its])=>`<div class="grp"><div class="t">${t}</div><div class="hgrid">${its.filter(([k])=>!(w==='muq'&&!(curInput()[k]>0))&&!(k==='husband'||k==='wives')).map(([k,l,mx])=>`<div class="hv tile ${st[k]?'has':''}"><label>${l}</label><div class="step"><button data-ik="${k}" data-w="${w}" data-gi="${gi}" data-d="-1" aria-label="إنقاص">−</button><output>${st[k]||0}</output><button data-ik="${k}" data-w="${w}" data-gi="${gi}" data-d="1" aria-label="زيادة">+</button></div></div>`).join('')}</div></div>`).filter(x=>x.indexOf('class="hv')>0).join('');
@@ -619,7 +619,7 @@ function munBook(r){
   const BD='border:1.5px solid #222;padding:4px 8px;text-align:center;vertical-align:middle;min-width:38px';
   const NB='border:none;padding:2px';
   const st=r.stages,N=st.length;
-  const rowsAll=[];st.forEach((s,i)=>s.heirs.forEach(h=>rowsAll.push({stage:i,h,id:i+':'+h.key})));
+  const rowsAll=[];st.forEach((s,i)=>{s.heirs.forEach(h=>rowsAll.push({stage:i,h,id:i+':'+h.key}));(s.blocked||[]).forEach(h=>rowsAll.push({stage:i,h,b:true,id:i+'b:'+h.key}))});
   const cols=[];// {kind:'name'|'fard'|'u'|'j', stage}
   st.forEach((s,i)=>{cols.push({k:'name',i},{k:'fard',i},{k:'u',i});if(i>=1)cols.push({k:'j',i})});
   const dead=new Set(),deadAt={};st.forEach((s,i)=>{if(s.deadId){deadAt[s.deadId]=i}});
@@ -637,13 +637,15 @@ function munBook(r){
   rowsAll.forEach((rw,ri)=>{
     o+='<tr>'+cols.map(c=>{
       if(c.k==='j'){
+        if(rw.b)return rw.stage>c.i?`<td style="${BD}">-</td>`:`<td style="${BD};color:#666">0</td>`;
         const snap=st[c.i].snap.find(x=>x.id===rw.id);
         if(rw.stage>c.i)return `<td style="${BD}">-</td>`;
         if(snap)return `<td style="${BD}"><b>${snap.u}</b></td>`;
         return `<td style="${BD};font-weight:700">ت${deadAt[rw.id]!=null?deadAt[rw.id]+1:''}</td>`;}
       if(c.i!==rw.stage)return `<td style="${NB}"></td>`;
       if(c.k==='name')return `<td style="${BD};text-align:right;font-weight:700;white-space:nowrap">${rw.h.label}${rw.h.count>1?' ('+rw.h.count+')':''}</td>`;
-      if(c.k==='fard'){const f=rw.h.share.match(/\d+\/\d+/);return `<td style="${BD}">${f?stk(f[0]):'ع'}</td>`}
+      if(c.k==='fard'){if(rw.b)return `<td style="${BD}"><b>ح</b></td>`;const f=rw.h.share.match(/\d+\/\d+/),kd=rw.h.kind||'';const as=/تعصيب/.test(kd),fd=/فرض/.test(kd);return `<td style="${BD}">${as&&!fd?'ع':as&&f?stk(f[0])+' + ع':f?stk(f[0]):'ع'}</td>`}
+      if(rw.b)return `<td style="${BD};color:#666">0</td>`;
       return `<td style="${BD}"><b>${rw.h.u}</b></td>`;
     }).join('')+'</tr>';
   });
