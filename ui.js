@@ -334,7 +334,7 @@ function runTakh(){
 
 
 // ---------- حالات خاصة: الحمل والمفقود والخنثى والمناسخات ----------
-const sp={tab:'haml',haml:{type:'child',maxN:2},maf:{key:''},kh:{type:'child'},mun:{steps:[]}};
+const sp={tab:'haml',haml:{type:'child',maxN:2},maf:{key:''},kh:{type:'child',n:1},mun:{steps:[]}};
 const MUN_ORD=['الأولى','الثانية','الثالثة','الرابعة','الخامسة'];
 const newMunStep=()=>{const p2={};E.KEYS.forEach(k=>p2[k]=0);return{dead:'',g2:'m',p2,links:{}}};
 sp.mun.steps.push(newMunStep());
@@ -374,8 +374,9 @@ function drawSpec(){
     <div class="row" style="margin-top:10px"><button class="btn" id="spGo">احسب</button></div>`;
   }else if(t==='kh'){
     b=`<p class="small">الخنثى المشكل عند المالكية: يُحلّ حالَي الذكورة والأنوثة، ولكل وارث (والخنثى منهم) نصف مجموع نصيبيه. لا يكون الخنثى أباً ولا أماً ولا زوجاً، وإنما في جهات البنوة والأخوة.</p>
-    <div class="grid"><div class="fld"><label>الخنثى هو</label>${selH('khType',['child','gchild','fsib','psib'].map(k=>[k,E.SPEC[k][2]]),sp.kh.type)}</div></div>
-    <p class="small">يضاف خنثى واحد إلى الورثة المدخلين في الحاسبة.</p>
+    <div class="grid"><div class="fld"><label>الخنثى هو</label>${selH('khType',['child','gchild','fsib','psib'].map(k=>[k,E.SPEC[k][2]]),sp.kh.type)}</div>
+    <div class="fld"><label>عدد الخناثى</label>${selH('khN',[[1,'خنثى واحد'],[2,'خنثيان'],[3,'ثلاثة خناثى']],sp.kh.n)}</div></div>
+    <p class="small">يُضاف الخنثى (أو الخناثى، وكلهم من الجهة نفسها) إلى الورثة المدخلين في الحاسبة.</p>
     <div class="row" style="margin-top:10px"><button class="btn" id="spGo">احسب</button></div>`;
   }else{
     b=`<div class="note"><b>الطريقة المبسّطة في أربع خطوات:</b><ol style="margin:6px 0 0"><li>نحلّ <b>المسألة الأولى</b> ونصحّحها (الورثة الحاليون في «الحاسبة»).</li><li>إذا مات أحد ورثتها قبل القسمة نحلّ <b>مسألته وحده</b> كأنه المتوفى الوحيد.</li><li>ننظر بين <b>سهامه</b> من المسألة الأولى و<b>مسألته</b>: انقسام أو توافق أو تباين.</li><li>نضرب السهام ونجمعها في <b>جامعة</b> واحدة، ثم نقسم عليها. وإن مات آخر كررنا الخطوات على ما سبق.</li></ol></div>`;
@@ -411,7 +412,7 @@ $('#spBody').addEventListener('click',e=>{
 });
 $('#spBody').addEventListener('change',e=>{
   const id=e.target.id;if(!id)return;
-  if(id==='hmType')sp.haml.type=e.target.value;else if(id==='hmMax')sp.haml.maxN=+e.target.value;else if(id==='mfKey')sp.maf.key=e.target.value;else if(id==='khType')sp.kh.type=e.target.value;
+  if(id==='hmType')sp.haml.type=e.target.value;else if(id==='hmMax')sp.haml.maxN=+e.target.value;else if(id==='mfKey')sp.maf.key=e.target.value;else if(id==='khType')sp.kh.type=e.target.value;else if(id==='khN')sp.kh.n=+e.target.value;
   else if(id.startsWith('mnDead_')){const i=+id.slice(7);sp.mun.steps[i].dead=e.target.value;sp.mun.steps[i].links={};sp.mun.steps.length=i+1;drawSpec()}
   else if(id.startsWith('mnL_')){const m=id.match(/^mnL_(\d+)_(.+)$/);sp.mun.steps[+m[1]].links[m[2]]=e.target.value}
 });
@@ -441,8 +442,18 @@ function runSpec(){
     <p class="small">المبلغ الموقوف <span class="frac">${F(r.held)}</span> يبقى محفوظاً: إن ظهر المفقود حياً أخذ نصيبه (<span class="frac">${F(r.mafqudAlive)}</span>) ويُردّ الباقي إلى الورثة. وإن حكم القاضي بموته أخذ الورثة الأحياء تمام نصيبهم في عمود «إن كان ميتاً».</p>
     <div class="note">مدة الانتظار عند المالكية: إن غلبت السلامة فيُنتظر بلوغ سبعين سنة من ولادته على المشهور. وفي قانون الأسرة الجزائري (المادة 109) يُقدِّر القاضي المدة بعد مضي أربع سنوات. وإن كان المفقود <b>مورِّثاً</b> فلا يُقسَّم ماله حتى يحكم القاضي بموته.</div></div>`;
   }else if(t==='kh'){
-    const r=E.solveKhuntha(inp,mode,sp.kh.type);
+    const r=E.solveKhuntha(inp,mode,sp.kh.type,sp.kh.n);
     if(r.errors.length){$('#spOut').innerHTML=`<div class="err">${r.errors.join('<br>')}</div>`;return}
+    if(r.n>1){
+    const nmS=m=>m===r.n?'كلهم ذكور':m===0?'كلهم إناث':m+' ذكور و'+(r.n-m)+' إناث';
+    const sc=r.scen.slice().reverse();
+    o=`<div class="card"><h2>نتيجة الخناثى المشكلين (${r.n})</h2><p>الخناثى: <b>${r.typeLabel}</b>. تُحلّ مسألة لكل تقدير ممكن، ويُوزَن كل تقدير بعدد صوره، ثم يُؤخذ المتوسط.</p>
+    <div class="tbl"><table><tr><th>الوارث</th>${sc.map(c=>`<th>${nmS(c.m)}</th>`).join('')}<th>النصيب (المتوسط)</th><th>النسبة</th>${net!=null?'<th>المبلغ</th>':''}</tr>
+    ${r.rows.map(x=>`<tr><td><b>${x.label}${x.count>1?' ('+x.count+')':''}</b></td>${sc.map(c=>`<td class="num frac">${F(x.per[c.m])}</td>`).join('')}${cell(x.avg,net)}</tr>`).join('')}
+    <tr><td><b>كل خنثى</b></td>${sc.map(c=>{const k=r.khunthaPer[c.m];return `<td class="num frac">${F(k.male)} / ${F(k.female)}</td>`}).join('')}${cell(r.khuntha.avg,net)}</tr>
+    ${r.bayt.avg.isZero()?'':`<tr><td><b>بيت المال</b></td><td colspan="${sc.length}"></td>${cell(r.bayt.avg,net)}</tr>`}</table></div>
+    <div class="note">في خانة «كل خنثى» يظهر نصيبه إن كان ذكراً / إن كان أنثى في ذلك التقدير. أوزان التقادير: ${r.scen.slice().reverse().map(c=>nmS(c.m)+' = '+F(c.w)).join('، ')}. وعلى هذه الطريقة جاء مثال الزرقاني في خنثيين وعاصب: لكل خنثى 11/24 وللعاصب 2/24 (شرح الزرقاني على خليل ج8 ص409).</div></div>`;
+    }else
     o=`<div class="card"><h2>نتيجة الخنثى المشكل</h2><p>الخنثى: <b>${r.typeLabel}</b>. المالكية: لكل وارث نصف مجموع نصيبيه.</p>
     <div class="tbl"><table><tr><th>الوارث</th><th>إن كان ذكراً</th><th>إن كان أنثى</th><th>النصيب (نصف المجموع)</th><th>النسبة</th>${net!=null?'<th>المبلغ</th>':''}</tr>
     ${r.rows.map(x=>`<tr><td><b>${x.label}${x.count>1?' ('+x.count+')':''}</b></td><td class="num frac">${F(x.male)}</td><td class="num frac">${F(x.female)}</td>${cell(x.avg,net)}</tr>`).join('')}

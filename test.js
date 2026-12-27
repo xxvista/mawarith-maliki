@@ -198,3 +198,5 @@ tkh('الزرقاني على خليل (ص408) مع تصحيح البناني: خ
 {const m=E.solveMafqud({husband:1,mother:1,fs:1,father:1},'A','father');const g={};m.rows.forEach(x=>g[x.key]=x.given.str());
  const ok=g.husband==='3/8'&&g.mother==='1/6'&&g.fs==='0'&&m.held.str()==='11/24';
  console.log(ok?'PASS':'FAIL','الزرقاني (ص404): المفقود الأب: للزوج 9/24 وللأم 4/24 ويوقف 11/24',ok?'':JSON.stringify(g)+m.held.str());}
+{const r=E.solveKhuntha({pb:1},'A','child',2);const ok=r.khuntha.avg.str()==='11/24'&&r.rows[0].avg.str()==='1/12';
+ console.log(ok?'PASS':'FAIL','الزرقاني على خليل (ص409): خنثيان وعاصب: 11/24 و11/24 و2/24');}

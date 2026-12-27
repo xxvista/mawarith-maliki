@@ -605,23 +605,43 @@ function solveMafqud(input, mode, key) {
 }
 
 // الخنثى المشكل (المالكية): لكل وارث نصف مجموع نصيبيه في حالتي الذكورة والأنوثة
-function solveKhuntha(input, mode, type) {
-  const t = SPEC[type]; const out = { errors: [], rows: [] };
-  if (!t || type === 'usib') { out.errors.push(type === 'usib' ? 'الإخوة لأم يرثون سواء كانوا ذكوراً أو إناثاً، فلا يتغير الحساب.' : 'اختر جهة الخنثى.'); if (!t) return out; }
+function solveKhuntha(input, mode, type, n) {
+  n = n || 1;
+  const t = SPEC[type]; const out = { errors: [], rows: [], n };
+  if (!t || type === 'usib') { out.errors.push(type === 'usib' ? 'الإخوة لأم يرثون سواء كانوا ذكوراً أو إناثاً، فلا يتغير الحساب.' : 'اختر جهة الخنثى.'); return out; }
+  if (n < 1 || n > 3) { out.errors.push('عدد الخناثى من واحد إلى ثلاثة.'); return out; }
   const base = cpy(input);
-  const hm = cpy(base); hm[t[0]] += 1;
-  const hf = cpy(base); hf[t[1]] += 1;
-  const rm = solve(hm, mode), rf = solve(hf, mode);
-  if (rm.errors.length || rf.errors.length) { out.errors.push(...rm.errors, ...rf.errors); return out; }
-  const a = rowsOf(rm), b = rowsOf(rf), two = fr(2);
+  // سيناريو لكل عدد m من الذكور بين الخناثى: وزنه C(n,m)/2^n
+  const binom = (a, b) => { let r = 1; for (let i = 1; i <= b; i++) r = r * (a - b + i) / i; return Math.round(r); };
+  const scen = [];
+  for (let m = 0; m <= n; m++) {
+    const h = cpy(base); h[t[0]] += m; h[t[1]] += n - m;
+    const r = solve(h, mode);
+    if (r.errors.length) { out.errors.push(...r.errors); return out; }
+    scen.push({ m, w: fr(binom(n, m)).div(fr(2 ** n)), rows: rowsOf(r), bayt: r.bayt });
+  }
+  const two = fr(2);
   KEYS.forEach(k => {
     if (!base[k]) return;
-    const x = grpShare(a, k, base[k]), y = grpShare(b, k, base[k]);
-    out.rows.push({ key: k, label: nm(k, base[k]), count: base[k], male: x, female: y, avg: x.add(y).div(two) });
+    const per = scen.map(c => grpShare(c.rows, k, base[k]));
+    let avg = ZERO; scen.forEach((c, i) => { avg = avg.add(per[i].mul(c.w)); });
+    out.rows.push({ key: k, label: nm(k, base[k]), count: base[k], male: per[n], female: per[0], per, avg });
   });
-  const km = a[t[0]] ? a[t[0]].per : ZERO, kf = b[t[1]] ? b[t[1]].per : ZERO;
-  out.khuntha = { male: km, female: kf, avg: km.add(kf).div(two) };
-  out.bayt = { male: rm.bayt, female: rf.bayt, avg: rm.bayt.add(rf.bayt).div(two) };
+  // نصيب كل خنثى (متماثلون): في السيناريو m يكون m/n احتمال أن يكون هذا الخنثى ذكراً
+  const kp = scen.map(c => ({
+    male: c.rows[t[0]] ? c.rows[t[0]].per : ZERO,
+    female: c.rows[t[1]] ? c.rows[t[1]].per : ZERO
+  }));
+  let kavg = ZERO;
+  scen.forEach((c, i) => {
+    const pm = fr(c.m).div(fr(n)), pf = fr(n - c.m).div(fr(n));
+    kavg = kavg.add(c.w.mul(kp[i].male.mul(pm).add(kp[i].female.mul(pf))));
+  });
+  out.khuntha = { male: kp[n].male, female: kp[0].female, avg: kavg };
+  out.khunthaPer = scen.map((c, i) => ({ m: c.m, w: c.w, male: kp[i].male, female: kp[i].female }));
+  let bavg = ZERO; scen.forEach(c => { bavg = bavg.add(c.bayt.mul(c.w)); });
+  out.bayt = { male: scen[n].bayt, female: scen[0].bayt, avg: bavg };
+  out.scen = scen.map(c => ({ m: c.m, w: c.w }));
   out.typeLabel = t[2];
   return out;
 }
