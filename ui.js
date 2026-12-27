@@ -370,6 +370,35 @@ function drawTakh(){
   $('#tkGo').onclick=runTakh;
   $('#tkOut').innerHTML='';
 }
+// جدول التخارج على نمط الكتب الحديثة: م1 (الأصلية)، م2 (بغير الخارج وفي خانته «ص»)، م.جامعة
+function takhBook(res,r){
+  const num=f=>Number(f.n),den=f=>Number(f.d);
+  const gcd=(a,b)=>b?gcd(b,a%b):Math.abs(a),lcm=(a,b)=>a/gcd(a,b)*b;
+  const J=r.base,stk=t=>t.replace(/(\d+)\/(\d+)/g,'<span class="fr"><b>$1</b><b>$2</b></span>');
+  const BD='border:1.5px solid #222;padding:4px 8px;text-align:center;vertical-align:middle;min-width:42px',NB='border:none;padding:2px';
+  const ex=r.heirs.find(h=>h.label===res.label);if(!ex)return '';
+  const rows=[];
+  r.heirs.forEach(h=>{
+    const u=Number(h.unitsPer.n/h.unitsPer.d),fd=(h.share.str().match(/\d+\/\d+/)||[null])[0];
+    if(h===ex){rows.push({label:h.label+(res.k>1||h.count>1?' ('+res.k+')':''),fard:fd,u1:u*res.k,exit:true});
+      if(h.count>res.k)rows.push({label:h.label+' ('+(h.count-res.k)+')',fard:fd,u1:u*(h.count-res.k),key:h.key,rem:true})}
+    else rows.push({label:h.label+(h.count>1?' ('+h.count+')':''),fard:fd,u1:u*h.count,key:h.key})});
+  const rem=rows.filter(x=>!x.exit);
+  // نصيب كل صف بعد التخارج من 1 (الحصص الأصلية متناسبة)
+  const T1=rem.reduce((a,x)=>a+x.u1,0);
+  let b2=1;const fr2=rem.map(x=>{const g=gcd(x.u1,T1);return[x.u1/g,T1/g]});fr2.forEach(f=>{b2=lcm(b2,f[1])});
+  rem.forEach((x,i)=>{x.u2=fr2[i][0]*(b2/fr2[i][1])});
+  const d=ex.unitsPer.n?Number(ex.unitsPer.n/ex.unitsPer.d)*res.k:0,g=gcd(d,b2),f1=b2/g,f2=d/g,Jn=J*f1;
+  rem.forEach(x=>{x.uj=x.u1*f1+x.u2*f2});
+  if(rem.reduce((a,x)=>a+x.uj,0)!==Jn)return '';
+  let o=`<div class="tbl" style="overflow:auto"><table dir="rtl" style="border-collapse:collapse;margin:auto;width:auto">
+  <tr><td style="${NB}"></td><td style="${NB}"></td><td style="${BD}"><b>${f1}</b></td><td style="${NB}"></td><td style="${BD}"><b>${f2}</b></td><td style="${NB}"></td></tr>
+  <tr><td style="${NB}"></td><td style="${NB}"></td><td style="${BD}"><b>${J}</b></td><td style="${NB}"></td><td style="${BD}"><b>${b2}</b></td><td style="${BD};background:#eef6ee"><b>${Jn}</b></td></tr>`;
+  rows.forEach(x=>{o+=`<tr><td style="${BD};text-align:right;font-weight:700;white-space:nowrap">${x.label}</td><td style="${BD}">${x.fard?stk(x.fard):'ع'}</td><td style="${BD}"><b>${x.u1}</b></td>
+   <td style="${BD}">${x.exit?'ص':`<b>${x.u2}</b>`}</td><td style="${BD}">${x.exit?'-':`<b>${x.uj}</b>`}</td></tr>`;});
+  o+=`<tr><td style="${NB}"></td><td style="${NB}"></td><td style="${BD};background:#f4f1e8;font-weight:700">م1</td><td style="${BD};background:#f4f1e8;font-weight:700">م2</td><td style="${BD};background:#f4f1e8;font-weight:700">م.جامعة</td></tr></table></div>
+  <p class="small">م1: التركة قبل التخارج. م2: مسألة الباقين وحدهم بنسبة أنصبتهم، وتُوضع «ص» في خانة الخارج. سهم الخارج في م1 = ${d}، وأصل م2 = ${b2}، ${d%b2===0?'ينقسم عليه':(g>1?'بينهما توافق':'بينهما تباين')}، فنضرب م1 في ${f1} وم2 في ${f2}: م.جامعة = ${J} × ${f1} = ${Jn}.</p>`;
+  return o}
 function runTakh(){
   tkSel.k=parseInt($('#tkK').value)||1;if($('#tkPayer'))tkSel.payer=$('#tkPayer').value;
   const hs=last.r.heirs.map(h=>({key:h.key,label:h.label,count:h.count,share:h.share,per:h.per}));
@@ -388,6 +417,7 @@ function runTakh(){
   });
   o+=`</table></div>`;
   if(hasM)o+=`<p class="small">الخارج يتلقّى ${fmtMoney(X)} ${tkSel.mode==='estate'?'من التركة':'من الدافعين'}، وكان نصيبه الأصلي ${money(res.exitShare,M)}.${X<Number(res.exitShare.n)*M/Number(res.exitShare.d)?' فهو يتنازل عن الفرق برضاه.':''}</p>`;
+  if(tkSel.mode==='estate'||tkSel.payer==='all'){let b='';try{b=takhBook(res,last.r)}catch(e){b=''}if(b)o+=`<h3>الجدول على طريقة الكتب الحديثة</h3>${b}`}
   o+=`<div class="note">التخارج عقد صلح يلزم فيه رضا الخارج وبلوغه ورشده، وصحة المقابل شرعاً، ويُوثَّق عند الموثّق. هذا الحساب لتوضيح الأنصبة فقط.</div></div>`;
   $('#tkOut').innerHTML=o;$('#tkOut').scrollIntoView({behavior:'smooth',block:'start'});
 }
