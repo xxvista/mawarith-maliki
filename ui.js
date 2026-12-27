@@ -30,7 +30,7 @@ function stackify(c){c.querySelectorAll('table').forEach(tb=>{
   if(ths.length<3||!ths.every(x=>x.tagName==='TH'))return;
   tb.classList.add('stack');h.classList.add('hd');
   const labels=ths.map(x=>x.innerHTML.replace(/<br\s*\/?>/gi,' ').replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim());
-  rows.slice(1).forEach(r=>[...r.children].forEach((td,i)=>{if(td.tagName==='TD'&&labels[i])td.setAttribute('data-label',labels[i])}));
+  rows.slice(1).forEach(r=>[...r.children].forEach((td,i)=>{if(td.tagName==='TD'&&labels[i]){td.setAttribute('data-label',labels[i]);if(td.textContent.trim().length>26)td.classList.add('lg')}}));
 })}
 ['#out','#arOut','#tkOut','#spOut','#lessonView'].forEach(s=>{const el=$(s);if(!el)return;new MutationObserver(()=>stackify(el)).observe(el,{childList:true});stackify(el)});
 

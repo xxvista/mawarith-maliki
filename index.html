@@ -183,6 +183,8 @@ th,td{padding:12px 10px}
   table.stack td:last-child{border-bottom:0}
   table.stack td::before{content:attr(data-label);color:var(--mute);font-size:14px;flex:none}
   table.stack td.num{direction:rtl;text-align:left;font-size:16px}
+  table.stack td.lg{display:block;line-height:1.8}
+  table.stack td.lg::before{display:block;margin-bottom:2px}
   table.stack td.who{font-size:18px;color:var(--g)}
   table.stack td.who::before{display:none}
   table.stack td.who b{display:inline}
@@ -1452,7 +1454,7 @@ function stackify(c){c.querySelectorAll('table').forEach(tb=>{
   if(ths.length<3||!ths.every(x=>x.tagName==='TH'))return;
   tb.classList.add('stack');h.classList.add('hd');
   const labels=ths.map(x=>x.innerHTML.replace(/<br\s*\/?>/gi,' ').replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim());
-  rows.slice(1).forEach(r=>[...r.children].forEach((td,i)=>{if(td.tagName==='TD'&&labels[i])td.setAttribute('data-label',labels[i])}));
+  rows.slice(1).forEach(r=>[...r.children].forEach((td,i)=>{if(td.tagName==='TD'&&labels[i]){td.setAttribute('data-label',labels[i]);if(td.textContent.trim().length>26)td.classList.add('lg')}}));
 })}
 ['#out','#arOut','#tkOut','#spOut','#lessonView'].forEach(s=>{const el=$(s);if(!el)return;new MutationObserver(()=>stackify(el)).observe(el,{childList:true});stackify(el)});
 
