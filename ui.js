@@ -527,7 +527,7 @@ function runSpec(){
       ${s.n===1?`<p class="small">الورثة الحاليون في «الحاسبة». المسألة <b>${s.kind||''}</b>، أصلها ${s.asl}، وتصحّ من <b>${s.base}</b>.</p>`:`<ol class="steps">${s.text.map(t=>`<li>${esc(t)}</li>`).join('')}</ol><p class="small">مسألة الميت: <b>${s.kind||''}</b>، أصلها ${s.asl}، وتصحّ من <b>${s.base}</b>.</p>`}
       <div class="tbl"><table><tr><th>الوارث</th><th>العدد</th><th>سهام الفرد من ${s.base}</th></tr>${s.heirs.map(h=>`<tr><td><b>${h.label}</b></td><td class="num">${h.count}</td><td class="num">${h.u}</td></tr>`).join('')}</table></div></div>`).join('');
     const last2=r.stages[r.stages.length-1];
-    o=`<div class="card"><h2>نتيجة المناسخة</h2><p class="small">الجامعة (المسألة التي تُقسم منها التركة كلها دفعة واحدة): <b>${r.J}</b> سهماً.</p>
+    o=`<div class="card"><h2>جدول المناسخة على طريقة الكتب الحديثة</h2>${munBook(r)}</div><div class="card"><h2>نتيجة المناسخة</h2><p class="small">الجامعة (المسألة التي تُقسم منها التركة كلها دفعة واحدة): <b>${r.J}</b> سهماً.</p>
     <div class="tbl"><table><tr><th>الوارث الحيّ</th><th>العدد</th><th>سهام الفرد من ${r.J}</th><th>نصيب الفرد</th><th>نصيب الجميع</th><th>النسبة</th>${net!=null?'<th>المبلغ للفرد</th>':''}<th>ملاحظة</th></tr>
     ${r.rows.map(x=>`<tr><td><b>${x.label}</b></td><td class="num">${x.count}</td><td class="num">${x.u}</td><td class="num frac">${F(x.per)}</td><td class="num frac">${F(x.all)}</td><td class="num">${pct(x.all)}</td>${net!=null?`<td class="num">${money(x.per,net)}</td>`:''}<td class="small">${x.notes.length?x.notes.join('، '):'من ورثة الميت الأول'}</td></tr>`).join('')}
     <tr><th>المجموع</th><th></th><th class="num">${r.rows.reduce((a,x)=>a+x.u*x.count,0)+r.baytU}</th><th></th><th></th><th></th>${net!=null?'<th></th>':''}<th></th></tr></table></div>
@@ -537,6 +537,46 @@ function runSpec(){
   $('#spOut').innerHTML=o;$('#spOut').scrollIntoView({behavior:'smooth',block:'start'});
 }
 
+// جدول المناسخات على نمط الكتب الحديثة: كتلة أعمدة لكل مسألة (الوارث | الفرض | السهام)، ثم عمود «جامعة» بعد كل مناسخة
+function munBook(r){
+  const stk=t=>t.replace(/(\d+)\/(\d+)/g,'<span class="fr"><b>$1</b><b>$2</b></span>');
+  const BD='border:1.5px solid #222;padding:4px 8px;text-align:center;vertical-align:middle;min-width:38px';
+  const NB='border:none;padding:2px';
+  const st=r.stages,N=st.length;
+  const rowsAll=[];st.forEach((s,i)=>s.heirs.forEach(h=>rowsAll.push({stage:i,h,id:i+':'+h.key})));
+  const cols=[];// {kind:'name'|'fard'|'u'|'j', stage}
+  st.forEach((s,i)=>{cols.push({k:'name',i},{k:'fard',i},{k:'u',i});if(i>=1)cols.push({k:'j',i})});
+  const dead=new Set(),deadAt={};st.forEach((s,i)=>{if(s.deadId){deadAt[s.deadId]=i}});
+  let o=`<div class="tbl" style="overflow:auto"><table dir="rtl" style="border-collapse:collapse;margin:auto;width:auto">`;
+  // سطر المضاربات
+  o+='<tr>'+cols.map(c=>{
+    if(c.k==='u')return c.i>=1?`<td style="${BD}"><b>${st[c.i].f2}</b></td>`:`<td style="${NB}"></td>`;
+    if(c.k==='j')return `<td style="${BD}"><b>${st[c.i].f1}</b></td>`;
+    return `<td style="${NB}"></td>`}).join('')+'</tr>';
+  // سطر الأصول
+  o+='<tr>'+cols.map(c=>{
+    if(c.k==='u'){const s=st[c.i];return `<td style="${BD}"><b>${s.base}</b></td>`}
+    if(c.k==='j')return `<td style="${BD};background:#eef6ee"><b>${st[c.i].Jn}</b></td>`;
+    return `<td style="${NB}"></td>`}).join('')+'</tr>';
+  rowsAll.forEach((rw,ri)=>{
+    o+='<tr>'+cols.map(c=>{
+      if(c.k==='j'){
+        const snap=st[c.i].snap.find(x=>x.id===rw.id);
+        if(rw.stage>c.i)return `<td style="${BD}">-</td>`;
+        if(snap)return `<td style="${BD}"><b>${snap.u}</b></td>`;
+        return `<td style="${BD};font-weight:700">ت${deadAt[rw.id]!=null?deadAt[rw.id]+1:''}</td>`;}
+      if(c.i!==rw.stage)return `<td style="${NB}"></td>`;
+      if(c.k==='name')return `<td style="${BD};text-align:right;font-weight:700;white-space:nowrap">${rw.h.label}${rw.h.count>1?' ('+rw.h.count+')':''}</td>`;
+      if(c.k==='fard'){const f=rw.h.share.match(/\d+\/\d+/);return `<td style="${BD}">${f?stk(f[0]):'ع'}</td>`}
+      return `<td style="${BD}"><b>${rw.h.u}</b></td>`;
+    }).join('')+'</tr>';
+  });
+  o+='<tr>'+cols.map(c=>{
+    if(c.k==='name'||c.k==='fard')return `<td style="${NB}"></td>`;
+    const lab=c.k==='u'?'م'+(c.i+1):'جامعة'+c.i;
+    return `<td style="${BD};background:#f4f1e8;font-weight:700">${lab}</td>`}).join('')+'</tr></table></div>';
+  return o+'<p class="small">فوق عمود كل مسألة أصلها، وفوقه العدد الذي تُضرب فيه سهامها (جزء السهم). والعدد الذي فوق «جامعة» هو الذي تُضرب فيه سهام الأحياء من المسألة السابقة. «ت» علامة على الميت الذي قُسمت تركته في المسألة التالية. «-» لم يكن وارثاً بعدُ.</p>';
+}
 // ---------- أمثلة ----------
 const EX=[
  ['العمرية الأولى: زوج وأبوان',{husband:1,father:1,mother:1},'A'],
