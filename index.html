@@ -1610,6 +1610,32 @@ function tashStages(T){
   o+=`<li><b>القسمة النهائية:</b> نقسم سهام كل فريق بعد التصحيح على رؤوسه فيخرج سهم الرأس، والذكر في الفريق المختلط برأسين. ونصيب الوارث من التركة = سهمه ÷ ${T.base2}.</li></ol>`;
   return o;
 }
+// الخانة المقنطرة: الورثة أعمدة، والفرض ثم أصل المسألة ثم العول/الردّ ثم التصحيح صفوف (طريقة الكتب الحديثة)
+function ladderCard(T){
+  const mid=!!(T.awl||T.radd),fix=T.part>1,rest=T.restU>0,pp=T.blocks.some(b=>b.count>1);
+  const restL=T.restLabel||(mode==='A'?'بيت المال':'الباقي');
+  const arch='background:#eef3fb;border:1.5px solid #6b86b8;border-radius:22px 22px 0 0;font-weight:700;text-align:center;padding:6px 10px;white-space:nowrap';
+  const lab=(t,n)=>`<td style="${arch}">${t}${n!=null?`<div style="font-size:1.25em;color:#1f4e9c">${n}</div>`:''}</td>`;
+  const cols=T.blocks.map(b=>b.members.map(m=>m.label+(m.count>1?' ('+m.count+')':'')).join(' + '));
+  let o=`<div class="card"><h2>حلّ المسألة بالخانة المقنطرة</h2><p class="small" style="margin:0 0 6px">الورثة في الأعمدة، والصفوف: الفرض، ثم أصل المسألة وسهام كل وارث، ثم ما يطرأ من عول أو ردّ أو تصحيح.</p><div class="tbl"><table style="text-align:center">`;
+  o+=`<tr><th style="min-width:110px">الورثة</th>${cols.map(c=>`<th>${c}</th>`).join('')}${rest?`<th>${restL}</th>`:''}<th>المجموع</th></tr>`;
+  o+=`<tr><td><b>الفرض</b></td>${T.blocks.map(b=>`<td class="small">${esc(b.fard)}</td>`).join('')}${rest?'<td class="small">الباقي</td>':''}<td></td></tr>`;
+  const sum0=T.blocks.reduce((x,b)=>x+b.u0,0)+(rest?T.restU/T.part:0);
+  o+=`<tr>${lab('أصل المسألة',T.asl)}${T.blocks.map(b=>`<td class="num"><b>${b.u0}</b></td>`).join('')}${rest?`<td class="num"><b>${T.restU/T.part}</b></td>`:''}<td class="num">${sum0}</td></tr>`;
+  if(mid){
+    const sum1=T.blocks.reduce((x,b)=>x+b.u1,0)+(rest?T.restU/T.part:0);
+    o+=`<tr>${lab(T.awl?'العول':'الردّ',T.base1)}${T.blocks.map(b=>`<td class="num"><b>${b.u1}</b></td>`).join('')}${rest?`<td class="num"><b>${T.restU/T.part}</b></td>`:''}<td class="num">${sum1}</td></tr>`;
+  }
+  if(fix){
+    o+=`<tr>${lab('التصحيح (جزء السهم '+T.part+')',T.base2)}${T.blocks.map(b=>`<td class="num"><b>${b.u2}</b></td>`).join('')}${rest?`<td class="num"><b>${T.restU}</b></td>`:''}<td class="num">${T.base2}</td></tr>`;
+  }
+  if(pp){
+    o+=`<tr><td><b>سهم الفرد</b></td>${T.blocks.map(b=>`<td class="num">${b.members.map(m=>(b.members.length>1?m.label+': ':'')+m.perU).join('<br>')}</td>`).join('')}${rest?'<td class="num">—</td>':''}<td></td></tr>`;
+  }
+  const fin=fix?T.base2:(mid?T.base1:T.asl);
+  o+=`<tr><td><b>النصيب النهائي</b></td>${T.blocks.map(b=>`<td class="num frac">${F(E.fr(mid||fix?(fix?b.u2:b.u1):b.u0).div(E.fr(fin)))}</td>`).join('')}${rest?`<td class="num frac">${F(E.fr(fix?T.restU:T.restU/T.part).div(E.fr(fin)))}</td>`:''}<td class="num">1</td></tr>`;
+  return o+`</table></div></div>`;
+}
 function tableCard(r,tza){
   let T;try{T=E.buildTable(r)}catch(e){T=null}
   if(!T||!T.consistent)return '';
@@ -1630,7 +1656,7 @@ function tableCard(r,tza){
   o+=`<tr><th>المجموع</th><th></th><th></th><th class="num">${t0}</th>${mid?`<th class="num">${T.base1}</th>`:''}${fix?`<th class="num">${T.base2}</th>`:''}${pp?'<th></th>':''}</tr></table></div>`;
   o+=tashStages(T);
   o+=`<details class="edu-d" open style="margin-top:12px"><summary>خطوات الحل بالتفصيل</summary><div class="edu">${T.steps.map((st,i)=>`<h4>${ar2(i+1)}. ${esc(st.title)}</h4>${st.ps.map(p=>`<p>${esc(p)}</p>`).join('')}`).join('')}</div></details></div>`;
-  return o;
+  return ladderCard(T)+o;
 }
 
 // ---------- الحساب ----------
