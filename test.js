@@ -200,3 +200,9 @@ tkh('الزرقاني على خليل (ص408) مع تصحيح البناني: خ
  console.log(ok?'PASS':'FAIL','الزرقاني (ص404): المفقود الأب: للزوج 9/24 وللأم 4/24 ويوقف 11/24',ok?'':JSON.stringify(g)+m.held.str());}
 {const r=E.solveKhuntha({pb:1},'A','child',2);const ok=r.khuntha.avg.str()==='11/24'&&r.rows[0].avg.str()==='1/12';
  console.log(ok?'PASS':'FAIL','الزرقاني على خليل (ص409): خنثيان وعاصب: 11/24 و11/24 و2/24');}
+// مناسخات محمد مشنان «المواريث» ص246-247 (مثال 1): جامعة2 = 288 (تحقق برمجي، لا يدخل في «التوثيق»)
+{const r=E.munasakhaChain({wives:1,mother:1,daughters:1,fs:1},'A',[
+ {deadId:'0:daughters',p2:{mother:1,gm_m:1,husband:1,sons:1},mode:'A',links:{mother:'0:wives'}},
+ {deadId:'0:fs',p2:{mother:1,husband:1,sons:1},mode:'A',links:{mother:'0:mother'}}]);
+ const g=r.rows.map(x=>x.label+':'+x.u).join(',');
+ console.log(r.J===288&&g==='الزوجة:60,الأم:58,الزوج:36,الابن:84,الزوج:15,الابن:35'?'PASS':'FAIL','مناسخات ثلاثة أموات (مشنان ص246): 288 والزوجة 60 والأم 10+48 والزوج 36 والابن 84 وزوج 15 وابن 35',g)}
