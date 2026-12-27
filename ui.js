@@ -162,31 +162,65 @@ function tashStages(T){
   o+=`<li><b>القسمة النهائية:</b> نقسم سهام كل فريق بعد التصحيح على رؤوسه فيخرج سهم الرأس، والذكر في الفريق المختلط برأسين. ونصيب الوارث من التركة = سهمه ÷ ${T.base2}.</li></ol>`;
   return o;
 }
-// الخانة المقنطرة: الورثة أعمدة، والفرض ثم أصل المسألة ثم العول/الردّ ثم التصحيح صفوف (طريقة الكتب الحديثة)
-function ladderCard(T){
-  const mid=!!(T.awl||T.radd),fix=T.part>1,rest=T.restU>0,pp=T.blocks.some(b=>b.count>1);
+// جدول الكتب الحديثة (كما في كتاب المواريث لمحند مشنان): الورثة صفوف، والفرض، ثم أعمدة المسائل (م1 وردية وجامعة وم2)
+// وفوق كل عمود أصله، وفوق م2 جزء السهم. ع = عصبة، بـا = الباقي.
+function bookTable(T){
+  const stk=t=>t.replace(/(\d+)\/(\d+)/g,'<span class="fr"><b>$1</b><b>$2</b></span>');
+  const BD='border:1.5px solid #222;padding:5px 9px;text-align:center;min-width:46px;vertical-align:middle';
+  const NB='border:none;padding:2px';
+  const rest=T.restU>0,fix=T.part>1,pp=T.blocks.some(b=>b.count>1);
   const restL=T.restLabel||(mode==='A'?'بيت المال':'الباقي');
-  const arch='background:#eef3fb;border:1.5px solid #6b86b8;border-radius:22px 22px 0 0;font-weight:700;text-align:center;padding:6px 10px;white-space:nowrap';
-  const lab=(t,n)=>`<td style="${arch}">${t}${n!=null?`<div style="font-size:1.25em;color:#1f4e9c">${n}</div>`:''}</td>`;
-  const cols=T.blocks.map(b=>b.members.map(m=>m.label+(m.count>1?' ('+m.count+')':'')).join(' + '));
-  let o=`<div class="card"><h2>حلّ المسألة بالخانة المقنطرة</h2><p class="small" style="margin:0 0 6px">الورثة في الأعمدة، والصفوف: الفرض، ثم أصل المسألة وسهام كل وارث، ثم ما يطرأ من عول أو ردّ أو تصحيح.</p><div class="tbl"><table style="text-align:center">`;
-  o+=`<tr><th style="min-width:110px">الورثة</th>${cols.map(c=>`<th>${c}</th>`).join('')}${rest?`<th>${restL}</th>`:''}<th>المجموع</th></tr>`;
-  o+=`<tr><td><b>الفرض</b></td>${T.blocks.map(b=>`<td class="small">${esc(b.fard)}</td>`).join('')}${rest?'<td class="small">الباقي</td>':''}<td></td></tr>`;
-  const sum0=T.blocks.reduce((x,b)=>x+b.u0,0)+(rest?T.restU/T.part:0);
-  o+=`<tr>${lab('أصل المسألة',T.asl)}${T.blocks.map(b=>`<td class="num"><b>${b.u0}</b></td>`).join('')}${rest?`<td class="num"><b>${T.restU/T.part}</b></td>`:''}<td class="num">${sum0}</td></tr>`;
-  if(mid){
-    const sum1=T.blocks.reduce((x,b)=>x+b.u1,0)+(rest?T.restU/T.part:0);
-    o+=`<tr>${lab(T.awl?'العول':'الردّ',T.base1)}${T.blocks.map(b=>`<td class="num"><b>${b.u1}</b></td>`).join('')}${rest?`<td class="num"><b>${T.restU/T.part}</b></td>`:''}<td class="num">${sum1}</td></tr>`;
+  const lbl=b=>b.members.map(m=>m.label+(m.count>1?' ('+m.count+')':'')).join(' + ');
+  const fardOf=b=>{const t=String(b.fard||'');const f=(t.match(/\d+\/\d+/)||[])[0];
+    if(/^الباقي تعصيباً/.test(t))return 'ع';
+    if(f&&/تعصيباً/.test(t))return stk(f)+' + ع';
+    if(f&&/فرضاً$/.test(t))return stk(f);
+    return f?stk(f):esc(t);};
+  const nB=T.blocks.length,R=T.radd||{};
+  // أعمدة القيم: {t: عنوان أسفل، top: الخانة العليا (قد تكون سلسلتين)، mult: خانة الضارب، cell:(i)=>html|{html,rs}|null}
+  const cols=[];
+  const u0=i=>T.blocks[i].u0;
+  cols.push({t:'م1',top:T.awl?[T.asl,T.base1]:[T.asl],cell:i=>`<b>${u0(i)}</b>`,rest:`<b>${T.restU/T.part}</b>`});
+  if(T.kind==='ردية'&&R.spouseOnly){
+    cols.push({t:'ردية',top:[1],cell:i=>'<b>1</b>',rest:'-'});
+  }else if(T.kind==='ردية'&&R.spouse===false){
+    cols.push({t:'ردية',top:[T.base1],cell:i=>`<b>${T.blocks[i].u1}</b>`,rest:'-'});
+  }else if(T.kind==='ردية'&&R.spouse){
+    const fl=new Set(R.fixed.map(f=>f.label)),isF=T.blocks.map(b=>fl.has(b.members.map(m=>m.label).join(' و')));
+    const fu={};R.fixed.forEach(f=>fu[f.label]=f.u);
+    let k=0;const ru=T.blocks.map((b,i)=>isF[i]?null:R.units[k++]);
+    const rIdx=isF.map((f,i)=>f?-1:i).filter(i=>i>=0),contig=rIdx.every((x,y)=>y===0||x===rIdx[y-1]+1);
+    cols.push({t:'زوجية',top:[R.base1],cell:i=>{
+      if(isF[i])return `<b>${fu[T.blocks[i].members.map(m=>m.label).join(' و')]}</b>`;
+      if(!contig)return `<b>بـا (${R.rr})</b>`;
+      return i===rIdx[0]?{html:`<b>${R.rr}</b>`,rs:rIdx.length}:null;},rest:'-'});
+    cols.push({t:'ردية',top:[R.T2],cell:i=>isF[i]?'<span class="small">-</span>':`<b>${ru[i]}</b>`,rest:'-'});
+    cols.push({t:'جامعة',top:[T.base1],cell:i=>`<b>${T.blocks[i].u1}</b>`,rest:'-'});
   }
-  if(fix){
-    o+=`<tr>${lab('التصحيح (جزء السهم '+T.part+')',T.base2)}${T.blocks.map(b=>`<td class="num"><b>${b.u2}</b></td>`).join('')}${rest?`<td class="num"><b>${T.restU}</b></td>`:''}<td class="num">${T.base2}</td></tr>`;
+  if(fix)cols.push({t:'م2',top:[T.base2],mult:T.part,cell:i=>`<b>${T.blocks[i].u2}</b>`,rest:`<b>${T.restU}</b>`});
+  let o=`<div class="tbl"><table dir="rtl" style="border-collapse:collapse;margin:auto;width:auto"><tr><td style="${NB}"></td><td style="${NB}"></td>${cols.map(c=>c.mult!=null?`<td style="${BD}"><b>${c.mult}</b></td>`:`<td style="${NB}"></td>`).join('')}${pp?`<td style="${NB}"></td>`:''}</tr>`;
+  o+=`<tr><td style="${NB}"></td><td style="${NB}"></td>${cols.map(c=>`<td style="${NB}"><div style="display:flex;gap:0;justify-content:center">${c.top.map(x=>`<span style="${BD};min-width:40px"><b>${x}</b></span>`).join('')}</div></td>`).join('')}${pp?`<td style="${NB}"></td>`:''}</tr>`;
+  const spans=cols.map(()=>0);
+  const rowsN=nB+(rest?1:0);
+  for(let i=0;i<rowsN;i++){
+    const isRest=i>=nB,b=T.blocks[i];
+    o+=`<tr><td style="${BD};text-align:right;font-weight:700;white-space:nowrap">${isRest?restL:lbl(b)}</td><td style="${BD}">${isRest?'ع':fardOf(b)}</td>`;
+    cols.forEach((c,ci)=>{
+      if(isRest){o+=`<td style="${BD}">${c.rest}</td>`;return;}
+      if(spans[ci]>0){spans[ci]--;return;}
+      const v=c.cell(i);
+      if(v===null)return;
+      if(typeof v==='object'){spans[ci]=v.rs-1;o+=`<td style="${BD}" rowspan="${v.rs}">${v.html}</td>`;}
+      else o+=`<td style="${BD}">${v}</td>`;
+    });
+    if(pp)o+=isRest?`<td style="${BD}">-</td>`:`<td style="${BD};font-size:.85em">${b.members.map(m=>(b.members.length>1?m.label+': ':'')+m.perU).join('<br>')}</td>`;
+    o+='</tr>';
   }
-  if(pp){
-    o+=`<tr><td><b>سهم الفرد</b></td>${T.blocks.map(b=>`<td class="num">${b.members.map(m=>(b.members.length>1?m.label+': ':'')+m.perU).join('<br>')}</td>`).join('')}${rest?'<td class="num">—</td>':''}<td></td></tr>`;
-  }
-  const fin=fix?T.base2:(mid?T.base1:T.asl);
-  o+=`<tr><td><b>النصيب النهائي</b></td>${T.blocks.map(b=>`<td class="num frac">${F(E.fr(mid||fix?(fix?b.u2:b.u1):b.u0).div(E.fr(fin)))}</td>`).join('')}${rest?`<td class="num frac">${F(E.fr(fix?T.restU:T.restU/T.part).div(E.fr(fin)))}</td>`:''}<td class="num">1</td></tr>`;
-  return o+`</table></div></div>`;
+  o+=`<tr><td style="${NB}"></td><td style="${NB}"></td>${cols.map(c=>`<td style="${BD};background:#f4f1e8;font-weight:700">${c.t}</td>`).join('')}${pp?`<td style="${BD};background:#f4f1e8;font-weight:700">سهم الفرد</td>`:''}</tr></table></div>`;
+  return o;
+}
+function ladderCard(T){
+  return `<div class="card"><h2>الجدول على طريقة الكتب الحديثة</h2><p class="small" style="margin:0 0 6px">فوق كل عمود أصل المسألة التي يمثلها (وفوق م2 جزء السهم). الرمز ع للعصبة، وبـا للباقي بعد الفروض.</p>${bookTable(T)}</div>`;
 }
 function tableCard(r,tza){
   let T;try{T=E.buildTable(r)}catch(e){T=null}
