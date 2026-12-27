@@ -241,7 +241,11 @@ main{padding-bottom:110px}
   .hd h1{font-size:22px;margin:0 0 4px}
   .hd .sub{font-size:12.5px;line-height:1.6}
   .lead{font-size:14.5px}
-  .grid2{grid-template-columns:repeat(2,1fr);gap:8px;padding:2px 10px 14px}
+  .grid2{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:2px 10px 14px}
+  .hv.tile{padding:10px 6px}
+  .tile .step{gap:6px}
+  .tile .step button{width:36px;height:36px;font-size:20px}
+  .tile .step output{min-width:22px}
   .tile label{font-size:14.5px;min-height:40px}
   #actbar{bottom:calc(66px + env(safe-area-inset-bottom));padding:8px 12px;border-top:0;border-bottom:1px solid var(--line)}
   #abGo{min-width:108px;padding:10px 16px}
