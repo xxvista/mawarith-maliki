@@ -239,3 +239,8 @@ tkh('الزرقاني على خليل (ص408) مع تصحيح البناني: خ
  q('ص64 القريب المبارك',{wives:1,daughters:2,gdaughters:3,gsons:1,fb:1},'24:wives=1/8,daughters=2/3,gsons=1/12,gdaughters=1/8','fb');
  q('ص65 زوجة وأختان وأخت لأب وابن أخ لأب',{wives:1,fs:2,ps:1,npb:1},'12:wives=1/4,fs=2/3,npb=1/12','ps');
  q('ص58 حجب النقصان: أم وأخت شقيقة وأخت لأب وعم',{mother:1,fs:1,ps:1,ufb:1},'6:mother=1/6,fs=1/2,ps=1/6,ufb=1/6');}
+// الإقرار: تعدد المقرّين والمقرّ بهم (مشنان ص284-287)
+{const q=(name,inp,g,exp)=>{const r=E.iqrarG(inp,'A',g);const s=r.errors.length?r.errors.join('|'):r.J+':'+r.rows.map(x=>x.role+x.key+x.count+'='+x.uj).join(',');
+ console.log(s===exp?'PASS':'FAIL','إقرار متعدد: '+name,s===exp?'':s+' vs '+exp)};
+ q('ص285 ابن وبنت: الابن يقر بأب والبنت تقر بابن',{sons:1,daughters:1},[{muq:{sons:1},acc:{father:1}},{muq:{daughters:1},acc:{sons:1}}],'90:muqsons1=50,muqdaughters1=18,accfather1=10,accsons1=12');
+ q('ص287 زوجة وأخ وأخت: الأخ يقر بأخ والأخت بأخ لأم',{wives:1,fb:1,fs:1},[{muq:{fb:1},acc:{fb:1}},{muq:{fs:1},acc:{mb:1}}],'180:nonewives1=45,muqfb1=54,muqfs1=35,accfb1=36,accmb1=10');}

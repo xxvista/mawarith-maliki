@@ -670,6 +670,57 @@ function sulh(inp, mode, spec) {
   return out;
 }
 
+// الإقرار بوارث مع تعدد المُقِرّين والمُقَرّ بهم (مشنان ص284-290): لكل مُقِرّ مسألته الخاصة (م2، م3...) يُعتبر فيها المُقَرّ به منه فقط
+// groups = [{muq:{key:count}, acc:{key:count}}, ...]
+function iqrarG(inp, mode, groups) {
+  const out = { errors: [], rows: [], cols: [] };
+  const base = cpy(inp), G = (groups || []).map(g => ({ muq: cpy(g.muq), acc: cpy(g.acc) }));
+  if (!G.length) { out.errors.push('أضف مُقِرّاً ومُقَرّاً به.'); return out; }
+  for (let i = 0; i < G.length; i++) {
+    if (!KEYS.some(k => G[i].muq[k] > 0)) { out.errors.push('حدّد المُقِرّ في المسألة ' + (i + 2) + '.'); return out; }
+    if (!KEYS.some(k => G[i].acc[k] > 0)) { out.errors.push('حدّد المُقَرّ به في المسألة ' + (i + 2) + '.'); return out; }
+  }
+  for (const k of KEYS) { const t = G.reduce((a, g) => a + g.muq[k], 0); if (t > base[k]) { out.errors.push('عدد المقرّين من «' + NAMES[k][0] + '» أكبر من عددهم في المسألة.'); return out; } }
+  const r1 = solve(base, mode); if (r1.errors.length) { out.errors.push(...r1.errors); return out; }
+  const per = r => { const o = {}; r.heirs.forEach(h => { o[h.key] = h.per; }); return o; };
+  const P1 = per(r1), probs = [];
+  const get = (o, k) => o[k] || ZERO;
+  for (let i = 0; i < G.length; i++) {
+    const w = {}; KEYS.forEach(k => { w[k] = base[k] + G[i].acc[k]; });
+    const r = solve(w, mode); if (r.errors.length) { out.errors.push(...r.errors); return out; }
+    const Pi = per(r);
+    let L = ZERO; KEYS.forEach(k => { if (G[i].muq[k] > 0) L = L.add(get(P1, k).sub(get(Pi, k)).mul(G[i].muq[k])); });
+    if (!L.gt(ZERO)) { out.errors.push('في المسألة ' + (i + 2) + ' لا ينقص الإقرار من نصيب المقرّ شيئاً.'); return out; }
+    let S = ZERO; KEYS.forEach(k => { if (G[i].acc[k] > 0) S = S.add(get(Pi, k).mul(G[i].acc[k])); });
+    if (S.isZero()) { out.errors.push('المُقَرّ به محجوب في المسألة ' + (i + 2) + '.'); return out; }
+    probs.push({ r, P: Pi, L, S });
+  }
+  const rows = [];
+  KEYS.forEach(k => {
+    const used = G.reduce((a, g) => a + g.muq[k], 0), rest = base[k] - used;
+    if (rest > 0) rows.push({ key: k, role: 'none', count: rest, gi: -1, fin: get(P1, k) });
+    G.forEach((g, i) => { if (g.muq[k] > 0) rows.push({ key: k, role: 'muq', count: g.muq[k], gi: i, fin: get(probs[i].P, k) }); });
+  });
+  G.forEach((g, i) => KEYS.forEach(k => { if (g.acc[k] > 0) rows.push({ key: k, role: 'acc', count: g.acc[k], gi: i, fin: probs[i].L.mul(get(probs[i].P, k)).div(probs[i].S) }); }));
+  rows.forEach(x => { x.label = nm(x.key, x.count); });
+  const gcdB = (a, b) => { a = a < 0n ? -a : a; b = b < 0n ? -b : b; while (b) { [a, b] = [b, a % b]; } return a; };
+  const lcmB = (a, b) => a / gcdB(a, b) * b;
+  const bases = [r1.base, ...probs.map(p => p.r.base)];
+  let J = 1n; bases.forEach(b => { J = lcmB(J, BigInt(b)); }); rows.forEach(x => { J = lcmB(J, x.fin.d); });
+  const Jn = Number(J);
+  out.bases = bases; out.J = Jn; out.cols = bases.map(b => ({ base: b, f: Jn / b }));
+  const total = rows.reduce((a, x) => a.add(x.fin.mul(x.count)), r1.bayt);
+  if (!total.eq(ONE)) out.errors.push('تنبيه برمجي: مجموع الأنصبة ' + total.str() + ' لا يساوي 1.');
+  const cell = (P, b, k) => { const v = get(P, k).mul(fr(b)); return v.d === 1n ? String(v.n) : v.str(); };
+  rows.forEach(x => {
+    x.uj = (() => { const v = x.fin.mul(fr(Jn)); return Number(v.n / v.d); })();
+    x.cells = [x.role === 'acc' ? null : cell(P1, r1.base, x.key)];
+    probs.forEach((p, i) => { x.cells.push(x.role === 'acc' && x.gi !== i ? null : cell(p.P, p.r.base, x.key)); });
+  });
+  out.rows = rows; out.probs = probs.map(p => ({ base: p.r.base, L: p.L })); out.bayt = r1.bayt;
+  return out;
+}
+
 // ================== الحالات الخاصة: الحمل والمفقود والخنثى والمناسخات ==================
 const SPEC = {
   child: ['sons', 'daughters', 'ولد للميت (ابن أو بنت)'],
@@ -1074,6 +1125,6 @@ function munasakhaChain(p1, m1, steps) {
   return out;
 }
 
-root.MawarithEngine = { munasakhaChain, buildTable, solve, solveTanzil, solveArham, takharuj, solveHaml, solveMafqud, solveKhuntha, iqrar, sulh, munasakha, SPEC, Fr, fr, NAMES, KEYS };
+root.MawarithEngine = { munasakhaChain, buildTable, solve, solveTanzil, solveArham, takharuj, solveHaml, solveMafqud, solveKhuntha, iqrar, iqrarG, sulh, munasakha, SPEC, Fr, fr, NAMES, KEYS };
 if (typeof module !== 'undefined') module.exports = root.MawarithEngine;
 })(typeof window !== 'undefined' ? window : globalThis);
