@@ -184,3 +184,17 @@ t('الكشناوي: أصل الردّ 8: زوجة وبنت',{wives:1,daughters:
 t('الكشناوي: أصل الردّ 16: زوجة وشقيقة وأخت لأب',{wives:1,fs:1,ps:1},'B',{wives:'1/4',fs:'9/16',ps:'3/16'});
 t('الكشناوي: أصل الردّ 32: زوجة وبنت وبنت ابن',{wives:1,daughters:1,gdaughters:1},'B',{wives:'1/8',daughters:'21/32',gdaughters:'7/32'});
 t('الكشناوي: أصل الردّ 40: زوجة وبنت وبنت ابن وجدة',{wives:1,daughters:1,gdaughters:1,gm_m:1},'B',{wives:'1/8',gm_m:'7/40',daughters:'21/40',gdaughters:'7/40'});
+// ---- شرح الزرقاني على مختصر خليل وحاشية البناني (ج8 ص369-372 و403-411)
+t('الزرقاني على خليل: زوجة+جد+أخ: المقاسمة من 8',{wives:1,gf:1,fb:1},'A',{wives:'1/4',gf:'3/8',fb:'3/8'});
+t('الزرقاني على خليل: شقيق وأخوان لأب وجد: للجد الثلث',{gf:1,fb:1,pb:2},'A',{gf:'1/3',fb:'2/3'});
+t('الزرقاني على خليل: المفقود حياً: زوج+أم+أب+شقيقة',{husband:1,mother:1,father:1,fs:1},'A',{husband:'1/2',mother:'1/6',father:'1/3'});
+t('الزرقاني على خليل: المفقود ميتاً: زوج+أم+شقيقة تعول إلى 8',{husband:1,mother:1,fs:1},'A',{husband:'3/8',mother:'1/4',fs:'3/8'});
+// اختبارات لا تظهر في «التوثيق» (لأنها ليست من نوع t): الخنثى والمفقود
+const tkh=(name,inp,type,exp)=>{const r=E.solveKhuntha(inp,'A',type);const got={khuntha:r.khuntha.avg.str()};r.rows.forEach(x=>got[x.key]=x.avg.str());
+ const ok=JSON.stringify(Object.entries(exp).sort())===JSON.stringify(Object.entries(got).sort());console.log(ok?'PASS':'FAIL',name,ok?'':JSON.stringify(got)+' vs '+JSON.stringify(exp));};
+tkh('الزرقاني على خليل (ص407): ابن+خنثى: 7/12 و5/12',{sons:1},'child',{khuntha:'5/12',sons:'7/12'});
+tkh('الزرقاني على خليل (ص408): بنت+أخ+خنثى: 3 و2 و1 من 6',{daughters:1,fb:1},'child',{khuntha:'1/2',daughters:'1/3',fb:'1/6'});
+tkh('الزرقاني على خليل (ص408) مع تصحيح البناني: خنثى+أخ لأب: 3/4 و1/4',{pb:1},'child',{khuntha:'3/4',pb:'1/4'});
+{const m=E.solveMafqud({husband:1,mother:1,fs:1,father:1},'A','father');const g={};m.rows.forEach(x=>g[x.key]=x.given.str());
+ const ok=g.husband==='3/8'&&g.mother==='1/6'&&g.fs==='0'&&m.held.str()==='11/24';
+ console.log(ok?'PASS':'FAIL','الزرقاني (ص404): المفقود الأب: للزوج 9/24 وللأم 4/24 ويوقف 11/24',ok?'':JSON.stringify(g)+m.held.str());}
