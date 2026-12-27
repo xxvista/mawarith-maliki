@@ -1036,6 +1036,53 @@ function takharuj(heirs, ex) {
   return res;
 }
 
+
+// ================== الإقرار بوارث (إقرار بعض الورثة بوارث آخر) ==================
+// المقرّ لا يثبت نسب المقرّ به، ولكن يعطيه من نصيبه ما كان سينقص منه لو ثبت (عيون الأدلة لابن القصار، مسألة 35 و36؛ وكتاب المواريث لمحند مشنان ص278-283).
+// الطريقة: م1 (مسألة الإنكار: يُحسب كل الورثة ولا يُحسب المقَرّ به)، م2 (مسألة الإقرار: يُحسب المقَرّ به أيضاً)،
+// ثم الجامعة: غير المقرّين يأخذون من م1، والمقرّون من م2، والمقرّ به يأخذ مجموع ما نقص من المقرّين ويُقسم على المقرّ بهم بنسبة أنصبتهم في م2.
+function iqrar(inp, mode, muq, acc) {
+  const out = { errors: [], rows: [] };
+  const base = cpy(inp), A = cpy(acc), M = cpy(muq);
+  if (!KEYS.some(k => A[k] > 0)) { out.errors.push('حدّد المقَرّ به (الوارث الذي يُقرّ به).'); return out; }
+  if (!KEYS.some(k => M[k] > 0)) { out.errors.push('حدّد المقِرّ (الوارث الذي يُقرّ).'); return out; }
+  for (const k of KEYS) { if (M[k] > base[k]) { out.errors.push('عدد المقرّين من «' + NAMES[k][0] + '» أكبر من عددهم في المسألة.'); return out; } }
+  const withAcc = {}; KEYS.forEach(k => { withAcc[k] = base[k] + A[k]; });
+  const r1 = solve(base, mode), r2 = solve(withAcc, mode);
+  if (r1.errors.length) { out.errors.push(...r1.errors.map(e => 'مسألة الإنكار: ' + e)); return out; }
+  if (r2.errors.length) { out.errors.push(...r2.errors.map(e => 'مسألة الإقرار: ' + e)); return out; }
+  const per1 = {}, per2 = {};
+  r1.heirs.forEach(h => { per1[h.key] = h.per; }); r2.heirs.forEach(h => { per2[h.key] = h.per; });
+  const get = (o, k) => o[k] || ZERO;
+  let L = ZERO; const parts = [];
+  KEYS.forEach(k => { if (M[k] > 0) { L = L.add(get(per1, k).sub(get(per2, k)).mul(M[k])); } });
+  if (!L.gt(ZERO)) { out.errors.push('لا ينقص الإقرار من نصيب المقرّ شيئاً هنا، فلا يأخذ المقَرّ به شيئاً من يده.'); return out; }
+  let sum2 = ZERO; KEYS.forEach(k => { if (A[k] > 0) sum2 = sum2.add(get(per2, k).mul(A[k])); });
+  if (sum2.isZero()) { out.errors.push('المقَرّ به محجوب في مسألة الإقرار فلا نصيب له أصلاً.'); return out; }
+  const rows = [];
+  KEYS.forEach(k => {
+    const c1 = base[k], c2 = c1 + A[k];
+    if (!c2) return;
+    const rest = c1 - M[k];
+    if (rest > 0) rows.push({ key: k, role: 'none', count: rest, m1: get(per1, k), m2: get(per2, k), fin: get(per1, k) });
+    if (M[k] > 0) rows.push({ key: k, role: 'muq', count: M[k], m1: get(per1, k), m2: get(per2, k), fin: get(per2, k) });
+    if (A[k] > 0) { const share = get(per2, k).mul(A[k]); rows.push({ key: k, role: 'acc', count: A[k], m1: ZERO, m2: get(per2, k), fin: L.mul(share).div(sum2).div(A[k]) }); }
+  });
+  rows.forEach(r => { r.label = nm(r.key, r.count); });
+  const base1 = r1.base, base2 = r2.base;
+  const lcmN = (a, b) => { const g = Number(gcd(BigInt(a), BigInt(b))); return a / g * b; };
+  let J = lcmN(base1, base2);
+  let kk = 1n; rows.forEach(r => { const v = r.fin.mul(J); kk = kk * v.d / (gcd(kk, v.d) || 1n); });
+  const t = Number(kk); J *= t;
+  rows.forEach(r => { const f = (x) => { const v = x.mul(J); return Number(v.n / v.d); }; r.u1 = f(r.m1); r.u2 = f(r.m2); r.uj = f(r.fin); });
+  const mk = (b, J2) => ({ base: b, f: J2 / b });
+  out.rows = rows; out.L = L; out.J = J; out.base1 = base1; out.base2 = base2; out.f1 = J / base1; out.f2 = J / base2; out.tashih = t;
+  out.r1 = r1; out.r2 = r2;
+  const tot = rows.reduce((a, r) => a.add(r.fin.mul(r.count)), ZERO).add(r1.bayt);
+  if (!tot.eq(ONE)) out.errors.push('تنبيه برمجي: مجموع الأنصبة ' + tot.str() + ' لا يساوي 1.');
+  return out;
+}
+
 // ================== الحالات الخاصة: الحمل والمفقود والخنثى والمناسخات ==================
 const SPEC = {
   child: ['sons', 'daughters', 'ولد للميت (ابن أو بنت)'],
@@ -1440,7 +1487,7 @@ function munasakhaChain(p1, m1, steps) {
   return out;
 }
 
-root.MawarithEngine = { munasakhaChain, buildTable, solve, solveTanzil, solveArham, takharuj, solveHaml, solveMafqud, solveKhuntha, munasakha, SPEC, Fr, fr, NAMES, KEYS };
+root.MawarithEngine = { munasakhaChain, buildTable, solve, solveTanzil, solveArham, takharuj, solveHaml, solveMafqud, solveKhuntha, iqrar, munasakha, SPEC, Fr, fr, NAMES, KEYS };
 if (typeof module !== 'undefined') module.exports = root.MawarithEngine;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -1690,7 +1737,7 @@ function tableCard(r,tza){
   o+=`<tr><th>المجموع</th><th></th><th></th><th class="num">${t0}</th>${mid?`<th class="num">${T.base1}</th>`:''}${fix?`<th class="num">${T.base2}</th>`:''}${pp?'<th></th>':''}</tr></table></div>`;
   o+=tashStages(T);
   o+=`<details class="edu-d" open style="margin-top:12px"><summary>خطوات الحل بالتفصيل</summary><div class="edu">${T.steps.map((st,i)=>`<h4>${ar2(i+1)}. ${esc(st.title)}</h4>${st.ps.map(p=>`<p>${esc(p)}</p>`).join('')}`).join('')}</div></details></div>`;
-  return ladderCard(T)+o;
+  return ladderCard(T)+SYM_LEGEND+o;
 }
 
 // ---------- الحساب ----------
@@ -1865,21 +1912,21 @@ function runTakh(){
   });
   o+=`</table></div>`;
   if(hasM)o+=`<p class="small">الخارج يتلقّى ${fmtMoney(X)} ${tkSel.mode==='estate'?'من التركة':'من الدافعين'}، وكان نصيبه الأصلي ${money(res.exitShare,M)}.${X<Number(res.exitShare.n)*M/Number(res.exitShare.d)?' فهو يتنازل عن الفرق برضاه.':''}</p>`;
-  if(tkSel.mode==='estate'||tkSel.payer==='all'){let b='';try{b=takhBook(res,last.r)}catch(e){b=''}if(b)o+=`<h3>الجدول على طريقة الكتب الحديثة</h3>${b}`}
+  if(tkSel.mode==='estate'||tkSel.payer==='all'){let b='';try{b=takhBook(res,last.r)}catch(e){b=''}if(b)o+=`<h3>الجدول على طريقة الكتب الحديثة</h3>${b}${SYM_LEGEND}`}
   o+=`<div class="note">التخارج عقد صلح يلزم فيه رضا الخارج وبلوغه ورشده، وصحة المقابل شرعاً، ويُوثَّق عند الموثّق. هذا الحساب لتوضيح الأنصبة فقط.</div></div>`;
   $('#tkOut').innerHTML=o;$('#tkOut').scrollIntoView({behavior:'smooth',block:'start'});
 }
 
 
 // ---------- حالات خاصة: الحمل والمفقود والخنثى والمناسخات ----------
-const sp={tab:'haml',haml:{type:'child',maxN:2},maf:{key:''},kh:{type:'child',n:1},mun:{steps:[]}};
+const sp={tab:'haml',haml:{type:'child',maxN:2},maf:{key:''},kh:{type:'child',n:1},mun:{steps:[]},iq:{muq:{},acc:{}}};
 const MUN_ORD=['الأولى','الثانية','الثالثة','الرابعة','الخامسة'];
 const newMunStep=()=>{const p2={};E.KEYS.forEach(k=>p2[k]=0);return{dead:'',g2:'m',p2,links:{}}};
 sp.mun.steps.push(newMunStep());
 const munEng=st=>{const p2=Object.assign({},st.p2);if(st.g2==='m')p2.husband=0;else p2.wives=0;return{deadId:st.dead,p2,mode,links:st.links}};
 const munRows=i=>{const r=E.munasakhaChain(curInput(),mode,sp.mun.steps.slice(0,i).map(munEng));return r.errors.length?null:r.rows};
 const munRowLbl=r=>`${r.label}${r.count>1?' ('+r.count+')':''} — ${r.stage?'من ورثة الميت الثاني':'من ورثة الميت الأول'}${r.stage>1?' (المسألة '+MUN_ORD[r.stage]+')':''}`;
-const SPT=[['haml','الحمل'],['mafqud','المفقود'],['kh','الخنثى'],['mun','المناسخات']];
+const SPT=[['haml','الحمل'],['mafqud','المفقود'],['kh','الخنثى'],['mun','المناسخات'],['iq','الإقرار بوارث']];
 const selH=(id,opts,cur)=>`<select id="${id}" style="font:inherit;padding:8px;border:1px solid var(--line);border-radius:10px;width:100%;min-height:44px">${opts.map(([v,l])=>`<option value="${v}"${String(v)===String(cur)?' selected':''}>${l}</option>`).join('')}</select>`;
 const nmK=(k,c)=>E.NAMES[k][c>1?1:0];
 function curInput(){const i={};E.KEYS.forEach(k=>i[k]=val[k]);if(gender==='m')i.husband=0;else i.wives=0;return i}
@@ -1891,13 +1938,54 @@ function spHead(){
   <div class="fld" style="margin:10px 0"><label>المبلغ القابل للقسمة (اختياري)</label><input type="number" id="spMoney" min="0" step="any" placeholder="0"></div>`;
 }
 function spNet(){const M=parseFloat(($('#spMoney')||{}).value);return isFinite(M)&&M>0?M:null}
+
+var SYM_LEGEND=`<details class="note" style="margin-top:10px"><summary><b>معاني الرموز في الجداول</b></summary><div class="tbl"><table><tr><th>الرمز</th><th>معناه</th><th>أصله</th></tr>
+<tr><td>م</td><td>مسألة (م1 الأولى، م2 الثانية)</td><td>كتاب مشنان</td></tr>
+<tr><td>م.جا</td><td>المسألة الجامعة</td><td>كتاب مشنان</td></tr>
+<tr><td>ع</td><td>عاصب: يأخذ الباقي بعد أصحاب الفروض</td><td>يُفهم من السياق</td></tr>
+<tr><td>ح</td><td>محجوب: لا يرث لوجود من يحجبه</td><td>يُفهم من السياق</td></tr>
+<tr><td>ص</td><td>المصالَح: الوارث الخارج في التخارج، ويُحذف نصيبه من م2</td><td>يشرحه نص التخارج</td></tr>
+<tr><td>ق</td><td>المُقِرّ: الوارث الذي يُقرّ بوارث آخر، وتُحسب حصته في م2 بعد الإقرار</td><td>أمثلة الإقرار</td></tr>
+<tr><td>ت</td><td>تركة الميت الذي ستُقسم تركته في المرحلة التالية من المناسخة</td><td>استنتاج لم يُنصّ عليه في الصفحة، فيُراجَع</td></tr>
+<tr><td>بـا</td><td>الباقي</td><td>كتاب مشنان</td></tr>
+<tr><td>-</td><td>لا شيء له في هذه المسألة (أو ليس وارثاً بعد)</td><td>كتاب مشنان</td></tr>
+<tr><td>= ، + ، −</td><td>يساوي ، جمع ، طرح</td><td>جدول رموز الكتاب</td></tr>
+<tr><td>× ، ÷</td><td>ضرب (في الجزء المضروب) ، قسمة</td><td>جدول رموز الكتاب</td></tr>
+<tr><td>&gt; ، &lt;</td><td>أكبر من ، أصغر من</td><td>جدول رموز الكتاب</td></tr>
+<tr><td>≈</td><td>يُنزَّل منزلة / يُعتبر مثل</td><td>جدول رموز الكتاب</td></tr>
+<tr><td>←</td><td>يتحوّل إلى</td><td>جدول رموز الكتاب</td></tr></table></div></details>`;
+function iqPicker(w){
+  const st=sp.iq[w];
+  return GROUPS.filter(g=>g[0]!=='العصبات الأبعد').map(([t,its])=>`<div class="grp"><div class="t">${t}</div><div class="hgrid">${its.filter(([k])=>!(w==='muq'&&!(curInput()[k]>0))&&!(k==='husband'||k==='wives')).map(([k,l,mx])=>`<div class="hv tile ${st[k]?'has':''}"><label>${l}</label><div class="step"><button data-ik="${k}" data-w="${w}" data-d="-1" aria-label="إنقاص">−</button><output>${st[k]||0}</output><button data-ik="${k}" data-w="${w}" data-d="1" aria-label="زيادة">+</button></div></div>`).join('')}</div></div>`).filter(x=>x.indexOf('class="hv')>0).join('');
+}
+function iqBook(r){
+  const u=(f,b)=>{const v=f.mul(b);return v.d===1n?String(v.n):v.str()};
+  const rows=r.rows;
+  const role=x=>x.role==='muq'?' <b title="المُقِرّ">(ق)</b>':x.role==='acc'?' <i>— المُقَرّ به</i>':'';
+  const f1=r.f1,f2=r.f2;
+  return `<div class="tbl"><table><tr><th rowspan="2">الوارث</th><th>م1 (الإنكار)</th><th>م2 (الإقرار)</th><th rowspan="2">م.جا (الجامعة)</th></tr>
+  <tr><th>الأصل ${r.base1} <span class="small">× ${f1}</span></th><th>الأصل ${r.base2} <span class="small">× ${f2}</span></th></tr>
+  ${rows.map(x=>`<tr><td><b>${x.label}${x.count>1?' ('+x.count+')':''}</b>${role(x)}</td><td class="num">${x.role==='acc'?'-':u(x.m1,r.base1)}</td><td class="num">${x.role==='none'?'-':u(x.m2,r.base2)}${x.role==='muq'?' ق':''}</td><td class="num"><b>${x.uj}</b></td></tr>`).join('')}
+  <tr><td>المجموع</td><td class="num">${r.base1}</td><td class="num">${r.base2}</td><td class="num"><b>${r.J}</b></td></tr></table></div>`;
+}
+function iqOut(inp){
+  const r=E.iqrar(inp,mode,sp.iq.muq,sp.iq.acc);
+  if(r.errors.length){return `<div class="err">${r.errors.join('<br>')}</div>`}
+  const acc=r.rows.filter(x=>x.role==='acc').map(x=>`${x.label}${x.count>1?' ('+x.count+')':''}: ${x.uj} من ${r.J}`).join('، ');
+  const lost=r.rows.filter(x=>x.role==='muq').map(x=>{const lo=x.m1.mul(r.J).sub(x.m2.mul(r.J));return `${x.label}${x.count>1?' (لكل واحد)':''}: كان له ${x.m1.mul(r.J).str()} في الإنكار وصار ${x.m2.mul(r.J).str()} في الإقرار`}).join('؛ ');
+  return `<div class="card"><h2>نتيجة الإقرار بوارث</h2>
+  <p>تُحلّ ثلاث مسائل: <b>م1 (الإنكار)</b> بلا المُقَرّ به، و<b>م2 (الإقرار)</b> بإضافته، ثم <b>الجامعة</b>: يأخذ غير المقرّين من م1، ويأخذ المقرّون من م2، ويأخذ المُقَرّ به ما نقص من أيدي المقرّين.</p>
+  ${iqBook(r)}
+  <div class="note"><b>نصيب المُقَرّ به:</b> ${acc}.<br><span class="small">${lost}</span></div>
+  <div class="note"><b>تنبيه شرعي:</b> الإقرار لا يُثبت نسب المُقَرّ به عند المالكية ولا يغيّر نصيب من أنكر، وإنما يُعطى المُقَرّ به من حصة المُقِرّ ما كان سيُنقصه لو ثبت (ابن القصار، عيون الأدلة، المسألتان 35 و36). والجدول على طريقة محمد مشنان (ص278-283). الحكم الفقهي أن المُقِرّ الوحيد يعطي المُقَرّ به نصف ما في يده، والمُقِرّ من اثنين يعطيه ثلث ما في يده، وهذا الجدول يوافق ذلك.</div>${SYM_LEGEND}</div>`;
+}
 function spPicker(i){
   const st=sp.mun.steps[i];
   return GROUPS.filter(g=>g[0]!=='العصبات الأبعد').map(([t,its])=>`<div class="grp"><div class="t">${t}</div><div class="hgrid">${its.filter(([k])=>!(st.g2==='m'&&k==='husband')&&!(st.g2==='f'&&k==='wives')).map(([k,l,mx])=>`<div class="hv tile ${st.p2[k]?'has':''}"><label>${l}</label><div class="step"><button data-sk="${k}" data-i="${i}" data-d="-1" aria-label="إنقاص">−</button><output>${st.p2[k]}</output><button data-sk="${k}" data-i="${i}" data-d="1" aria-label="زيادة">+</button></div></div>`).join('')}</div></div>`).join('');
 }
 function drawSpec(){
   const t=sp.tab;
-  const seg=`<div class="seg" id="spSeg" style="display:flex;flex-wrap:wrap;margin-bottom:14px">${SPT.map(([k,l])=>`<button data-sp="${k}" class="${k===t?'on':''}" style="flex:1 1 22%">${l}</button>`).join('')}</div>`;
+  const seg=`<div class="seg" id="spSeg" style="display:flex;flex-wrap:wrap;margin-bottom:14px">${SPT.map(([k,l])=>`<button data-sp="${k}" class="${k===t?'on':''}" style="flex:1 1 18%">${l}</button>`).join('')}</div>`;
   let b='';
   const ks=curKeys();
   if(t==='haml'){
@@ -1916,6 +2004,8 @@ function drawSpec(){
     <div class="fld"><label>عدد الخناثى</label>${selH('khN',[[1,'خنثى واحد'],[2,'خنثيان'],[3,'ثلاثة خناثى']],sp.kh.n)}</div></div>
     <p class="small">يُضاف الخنثى (أو الخناثى، وكلهم من الجهة نفسها) إلى الورثة المدخلين في الحاسبة.</p>
     <div class="row" style="margin-top:10px"><button class="btn" id="spGo">احسب</button></div>`;
+  }else if(t==='iq'){
+    b=`<p class="small">إقرار بعض الورثة بوارث آخر لم يوافق عليه الباقون (كأخ أو أخت). المقرّون من الورثة المأخوذين من «الحاسبة»، والمُقَرّ به يُضاف.</p><h4>من المُقِرّون؟</h4>${iqPicker('muq')}<h4>من المُقَرّ به؟</h4>${iqPicker('acc')}<div class="row" style="margin-top:10px"><button class="btn" id="spGo">احسب</button></div>`;
   }else{
     b=`<div class="note"><b>الطريقة المبسّطة في أربع خطوات:</b><ol style="margin:6px 0 0"><li>نحلّ <b>المسألة الأولى</b> ونصحّحها (الورثة الحاليون في «الحاسبة»).</li><li>إذا مات أحد ورثتها قبل القسمة نحلّ <b>مسألته وحده</b> كأنه المتوفى الوحيد.</li><li>ننظر بين <b>سهامه</b> من المسألة الأولى و<b>مسألته</b>: انقسام أو توافق أو تباين.</li><li>نضرب السهام ونجمعها في <b>جامعة</b> واحدة، ثم نقسم عليها. وإن مات آخر كررنا الخطوات على ما سبق.</li></ol></div>`;
     sp.mun.steps.forEach((st,i)=>{
@@ -1944,6 +2034,7 @@ $('#spBody').addEventListener('click',e=>{
   if(bt.id==='mnAdd'){sp.mun.steps.push(newMunStep());drawSpec();return}
   if(bt.id==='mnDel'){sp.mun.steps.pop();drawSpec();return}
   if(bt.dataset.g2){const st=sp.mun.steps[+bt.dataset.i];st.g2=bt.dataset.g2;if(st.g2==='m')st.p2.husband=0;else st.p2.wives=0;delete st.links.husband;delete st.links.wives;drawSpec();return}
+  if(bt.dataset.ik){const st=sp.iq[bt.dataset.w],k=bt.dataset.ik,d=+bt.dataset.d,mx=(GROUPS.flatMap(g=>g[1]).find(x=>x[0]===k)||[0,0,30])[2];st[k]=Math.max(0,Math.min(mx,(st[k]||0)+d));if(!st[k])delete st[k];const y=window.scrollY;drawSpec();window.scrollTo(0,y);return}
   if(bt.dataset.sk){const st=sp.mun.steps[+bt.dataset.i],k=bt.dataset.sk,d=+bt.dataset.d;const mx=(GROUPS.flatMap(g=>g[1]).find(x=>x[0]===k)||[0,0,30])[2];st.p2[k]=Math.max(0,Math.min(mx,st.p2[k]+d));
     if(st.p2[k]!==1)delete st.links[k];const y=window.scrollY;drawSpec();window.scrollTo(0,y);return}
   if(bt.id==='spGo')runSpec();
@@ -1979,6 +2070,8 @@ function runSpec(){
     <tr><td><b>المفقود (موقوف له)</b></td><td class="num">1</td><td class="num frac">${F(r.mafqudAlive)}</td><td class="num">0</td><td class="num frac">${F(r.held)}</td>${net!=null?`<td class="num">${money(r.held,net)}</td>`:''}</tr></table></div>
     <p class="small">المبلغ الموقوف <span class="frac">${F(r.held)}</span> يبقى محفوظاً: إن ظهر المفقود حياً أخذ نصيبه (<span class="frac">${F(r.mafqudAlive)}</span>) ويُردّ الباقي إلى الورثة. وإن حكم القاضي بموته أخذ الورثة الأحياء تمام نصيبهم في عمود «إن كان ميتاً».</p>
     <div class="note">مدة الانتظار عند المالكية: إن غلبت السلامة فيُنتظر بلوغ سبعين سنة من ولادته على المشهور. وفي قانون الأسرة الجزائري (المادة 109) يُقدِّر القاضي المدة بعد مضي أربع سنوات. وإن كان المفقود <b>مورِّثاً</b> فلا يُقسَّم ماله حتى يحكم القاضي بموته.</div></div>`;
+  }else if(t==='iq'){
+    $('#spOut').innerHTML=iqOut(inp);return;
   }else if(t==='kh'){
     const r=E.solveKhuntha(inp,mode,sp.kh.type,sp.kh.n);
     if(r.errors.length){$('#spOut').innerHTML=`<div class="err">${r.errors.join('<br>')}</div>`;return}
@@ -2005,7 +2098,7 @@ function runSpec(){
       ${s.n===1?`<p class="small">الورثة الحاليون في «الحاسبة». المسألة <b>${s.kind||''}</b>، أصلها ${s.asl}، وتصحّ من <b>${s.base}</b>.</p>`:`<ol class="steps">${s.text.map(t=>`<li>${esc(t)}</li>`).join('')}</ol><p class="small">مسألة الميت: <b>${s.kind||''}</b>، أصلها ${s.asl}، وتصحّ من <b>${s.base}</b>.</p>`}
       <div class="tbl"><table><tr><th>الوارث</th><th>العدد</th><th>سهام الفرد من ${s.base}</th></tr>${s.heirs.map(h=>`<tr><td><b>${h.label}</b></td><td class="num">${h.count}</td><td class="num">${h.u}</td></tr>`).join('')}</table></div></div>`).join('');
     const last2=r.stages[r.stages.length-1];
-    o=`<div class="card"><h2>جدول المناسخة على طريقة الكتب الحديثة</h2>${munBook(r)}</div><div class="card"><h2>نتيجة المناسخة</h2><p class="small">الجامعة (المسألة التي تُقسم منها التركة كلها دفعة واحدة): <b>${r.J}</b> سهماً.</p>
+    o=`<div class="card"><h2>جدول المناسخة على طريقة الكتب الحديثة</h2>${munBook(r)}${SYM_LEGEND}</div><div class="card"><h2>نتيجة المناسخة</h2><p class="small">الجامعة (المسألة التي تُقسم منها التركة كلها دفعة واحدة): <b>${r.J}</b> سهماً.</p>
     <div class="tbl"><table><tr><th>الوارث الحيّ</th><th>العدد</th><th>سهام الفرد من ${r.J}</th><th>نصيب الفرد</th><th>نصيب الجميع</th><th>النسبة</th>${net!=null?'<th>المبلغ للفرد</th>':''}<th>ملاحظة</th></tr>
     ${r.rows.map(x=>`<tr><td><b>${x.label}</b></td><td class="num">${x.count}</td><td class="num">${x.u}</td><td class="num frac">${F(x.per)}</td><td class="num frac">${F(x.all)}</td><td class="num">${pct(x.all)}</td>${net!=null?`<td class="num">${money(x.per,net)}</td>`:''}<td class="small">${x.notes.length?x.notes.join('، '):'من ورثة الميت الأول'}</td></tr>`).join('')}
     <tr><th>المجموع</th><th></th><th class="num">${r.rows.reduce((a,x)=>a+x.u*x.count,0)+r.baytU}</th><th></th><th></th><th></th>${net!=null?'<th></th>':''}<th></th></tr></table></div>
@@ -2627,6 +2720,24 @@ const LESSONS=[
  {t:'mcq',q:'الشرط الجوهري لصحة التخارج:',o:['أن يكون العوض معلوماً محدداً','أن يكون الخارج ذكراً','أن يخرج الأكبر','أن يكون العوض من التركة'],a:0,w:'لا بد أن يكون العوض معلوماً ومحدداً.'},
  {t:'mcq',q:'من يملك التخارج؟',o:['كل وارث ولو صغيراً','البالغ العاقل لأن فيه إسقاطاً للحق','الأب فقط','القاضي فقط'],a:1,w:'تنازل مالي كالبيع، لا يصح إلا من بالغ عاقل.'},
  {t:'mcq',q:'إن خرج وارث وأخذ مبلغاً من التركة نفسها، فإن الباقين يقتسمون الباقي:',o:['بالتساوي','بنسبة أنصبتهم الأصلية بعضها إلى بعض','للأكبر سناً','لبيت المال'],a:1,w:'يُقسَّم الباقي على الباقين بنسبة أنصبتهم الأصلية.'}]},
+
+{t:'الإقرار بوارث',s:'إقرار بعض الورثة بوارث لم يثبت نسبه',
+ b:`<p><b>تعريفه:</b> أن يُقرّ بعض الورثة بأن لهم وارثاً آخر (كأخ أو أخت) لا يوافقهم باقي الورثة على وجوده، ولم يثبت نسبه بالبيّنة.</p>
+ <h3>أصل الحكم عند المالكية (نص مصدر)</h3>
+ <p>نقل ابن القصار في «عيون الأدلة» (المسألتان 35 و36) أن المالكية في إقرار أحد الإخوة بأخ آخر مع إنكار الباقين: <b>لا يثبت نسب المُقَرّ به</b>، لأن قول المُقِرّ «هذا أخي» يتضمن دعوى على الميت (النسب) وهي غير مقبولة، ودعوى على نفسه (الإرث) وهي مقبولة في حقه. فيأخذ المُقَرّ به <b>مما في يد المُقِرّ</b> ما كان سيأخذه لو أقرّ معه الباقون.</p>
+ <ul><li>إن كان المُقِرّ وارثاً وحيداً أعطى المُقَرّ به <b>نصف</b> ما في يده.</li><li>وإن كان أحد ابنين أعطاه <b>ثلث</b> ما في يده.</li></ul>
+ <div class="note">النقل هنا من ملف «عيون الأدلة» الذي أرسلتِه، وليس من كتب المتون المالكية مباشرة. والمطلوب منكِ إثبات الطبعة والصفحة من نسخة محققة قبل الاعتماد في بحث أو محاضرة.</div>
+ <h3>الطريقة الحسابية (كما في كتاب محمد مشنان ص278-283)</h3>
+ <ol><li><b>م1 (مسألة الإنكار):</b> نحلّ المسألة بالورثة الموجودين فقط، ولا نحسب المُقَرّ به.</li><li><b>م2 (مسألة الإقرار):</b> نحلّها بإضافة المُقَرّ به وارثاً كامل الاستحقاق، ونضع الرمز «ق» عند المُقِرّين.</li><li><b>الجامعة:</b> نوحّد الأصلين (بالتداخل أو التوافق أو التباين). غير المُقِرّين يأخذون من م1 (لأنهم أنكروا فلا ينقص نصيبهم)، والمُقِرّون يأخذون من م2، والمُقَرّ به يأخذ ما نقص من أيدي المُقِرّين: نصيبهم في م1 مطروحاً منه نصيبهم في م2.</li></ol>
+ <h3>مثال (مشنان ص278)</h3>
+ <p>زوجة وأخوان شقيقان وأختان شقيقتان، تُقرّ الأختان بأخ شقيق. م1 أصلها 8 وم2 أصلها 32. الجامعة 32: للزوجة 8، ولكل أخ شقيق (منكر) 8، ولكل أخت مُقِرّة 3، والمُقَرّ به 2 (= 4+4 من م1 مطروحاً منها 3+3 من م2).</p>
+ <div class="note">في الموقع: «حالات خاصة» ثم «الإقرار بوارث». أمثلة الكتاب الأربعة (ص278 و279 و281 و283) تخرج مطابقة، وقاعدة ابن القصار (ابنان: الثلث، ابن وحيد: النصف) مختبَرة كذلك.</div>
+ <h3>ما لم يُحسم هنا</h3>
+ <ul><li>إقرار المريض مرض الموت لوارث، وهو باب آخر في «الشامل» للدميري (باب الإقرار)، لم نعالجه في الحاسبة.</li><li>إذا أقرّ الورثة كلهم فيثبت النسب، فتُحلّ المسألة بإضافته وارثاً عادياً.</li><li>هل يوافق ترتيب الجامعة في كل صور الإقرار المتعدد المقرّين المختلفين؟ اختُبر في أمثلة الكتاب فقط.</li></ul>`,
+ e:[
+ {t:'mcq',q:'ما حكم نسب المُقَرّ به عند المالكية إذا أقرّ به أحد الورثة وأنكر الباقون؟',o:['يثبت نسبه كاملاً','لا يثبت نسبه ويأخذ مما في يد المُقِرّ','لا يأخذ شيئاً','يأخذ من أيدي المنكرين'],a:1,w:'لا يثبت نسبه، ويأخذ من يد المُقِرّ ما كان سيأخذه لو أقرّ معه الباقون.'},
+ {t:'mcq',q:'في الجامعة، من أين يأخذ الوارث الذي أنكر؟',o:['من م1','من م2','من الوسط بين المسألتين','من المُقَرّ به'],a:0,w:'المنكر يأخذ نصيبه في مسألة الإنكار فلا ينقص بالإقرار.'},
+ {t:'mcq',q:'ابن وحيد أقرّ بأخ له. كم يعطيه مما في يده؟',o:['نصفه','ثلثه','ربعه','لا شيء'],a:0,w:'يعطيه نصف ما في يده، لأنه لو أقرّ معه غيره لقسما التركة نصفين.'}]},
 
 /* ===== القسم السادس: ملخصات للمراجعة (الجانب النظري) ===== */
 {g:'القسم السادس: ملخصات للمراجعة (الجانب النظري)',t:'ملخص: الجد مع الإخوة في المذهب المالكي',s:'مذهب زيد، المعادّة، سقف الأخت، الأكدرية',
