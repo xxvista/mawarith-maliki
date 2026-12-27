@@ -164,7 +164,7 @@ function tashStages(T){
 }
 // جدول الكتب الحديثة (كما في كتاب المواريث لمحند مشنان): الورثة صفوف، والفرض، ثم أعمدة المسائل (م1 وردية وجامعة وم2)
 // وفوق كل عمود أصله، وفوق م2 جزء السهم. ع = عصبة، بـا = الباقي.
-function bookTable(T){
+function bookTable(T,blk){
   const stk=t=>t.replace(/(\d+)\/(\d+)/g,'<span class="fr"><b>$1</b><b>$2</b></span>');
   const BD='border:1.5px solid #222;padding:5px 9px;text-align:center;min-width:46px;vertical-align:middle';
   const NB='border:none;padding:2px';
@@ -216,11 +216,14 @@ function bookTable(T){
     if(pp)o+=isRest?`<td style="${BD}">-</td>`:`<td style="${BD};font-size:.85em">${b.members.map(m=>(b.members.length>1?m.label+': ':'')+m.perU).join('<br>')}</td>`;
     o+='</tr>';
   }
+  (blk||[]).forEach(x=>{o+=`<tr><td style="${BD};text-align:right;white-space:nowrap;color:#666">${x.label||nmK(x.key,x.count||1)}${(x.count||1)>1?' ('+x.count+')':''}</td><td style="${BD}"><b>ح</b></td>${cols.map(()=>`<td style="${BD};color:#666">0</td>`).join('')}${pp?`<td style="${BD}">-</td>`:''}</tr>`});
   o+=`<tr><td style="${NB}"></td><td style="${NB}"></td>${cols.map(c=>`<td style="${BD};background:#f4f1e8;font-weight:700">${c.t}</td>`).join('')}${pp?`<td style="${BD};background:#f4f1e8;font-weight:700">سهم الفرد</td>`:''}</tr></table></div>`;
   return o;
 }
-function ladderCard(T){
-  return `<div class="card"><h2>الجدول على طريقة الكتب الحديثة</h2><p class="small" style="margin:0 0 6px">فوق كل عمود أصل المسألة التي يمثلها (وفوق م2 جزء السهم). الرمز ع للعصبة، وبـا للباقي بعد الفروض.</p>${bookTable(T)}</div>`;
+function ladderCard(T,blk){
+  blk=(blk||[]).filter(x=>x&&x.key);
+  const why=blk.length?`<p class="small" style="margin:6px 0 0"><b>سبب الحجب (ح):</b> ${blk.map(x=>`${esc(x.label||nmK(x.key,1))}: ${esc(x.reason||'')}`).join('؛ ')}.</p>`:'';
+  return `<div class="card"><h2>الجدول على طريقة الكتب الحديثة</h2><p class="small" style="margin:0 0 6px">فوق كل عمود أصل المسألة التي يمثلها (وفوق م2 جزء السهم). الرمز ع للعصبة، وح للمحجوب، وبـا للباقي بعد الفروض.</p>${bookTable(T,blk)}${why}</div>`;
 }
 function tableCard(r,tza){
   let T;try{T=E.buildTable(r)}catch(e){T=null}
@@ -242,7 +245,7 @@ function tableCard(r,tza){
   o+=`<tr><th>المجموع</th><th></th><th></th><th class="num">${t0}</th>${mid?`<th class="num">${T.base1}</th>`:''}${fix?`<th class="num">${T.base2}</th>`:''}${pp?'<th></th>':''}</tr></table></div>`;
   o+=tashStages(T);
   o+=`<details class="edu-d" open style="margin-top:12px"><summary>خطوات الحل بالتفصيل</summary><div class="edu">${T.steps.map((st,i)=>`<h4>${ar2(i+1)}. ${esc(st.title)}</h4>${st.ps.map(p=>`<p>${esc(p)}</p>`).join('')}`).join('')}</div></details></div>`;
-  return ladderCard(T)+SYM_LEGEND+o;
+  return ladderCard(T,r.blocked)+SYM_LEGEND+o;
 }
 
 // ---------- الحساب ----------

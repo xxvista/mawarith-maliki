@@ -228,3 +228,14 @@ tkh('الزرقاني على خليل (ص408) مع تصحيح البناني: خ
  q('ص261 جزء من التركة 1/6',{sons:2,daughters:1},{kind:'part',key:'sons',k:1,a:f(1,6)},'18:exitsons1=3,remsons1=10,remdaughters1=5');
  q('ص262 الزوج 1/5',{husband:1,sons:1,daughters:2},{kind:'part',key:'husband',k:1,a:f(1,5)},'5:exithusband1=1,remsons1=2,remdaughters2=1');
  q('ص263 الزوج 3/5 والابن 1/4',{husband:1,sons:1,daughters:1},{kind:'part',key:'husband',k:1,a:f(3,5),fixed:[{key:'sons',count:1,frac:f(1,4)}]},'20:exithusband1=12,fixsons1=5,remdaughters1=3');}
+// الحجب: أمثلة مشنان ص58-65 (الأنصبة وقائمة المحجوبين)
+{const q=(name,inp,exp,blk)=>{const r=E.solve(inp,'C');const g=r.base+':'+r.heirs.map(h=>h.key+'='+h.share.str()).join(',');const b=(r.blocked||[]).map(x=>x.key).sort().join(',');
+ const ok=g===exp&&(blk===undefined||b===blk);console.log(ok?'PASS':'FAIL','حجب: '+name,ok?'':g+' | '+b+' vs '+exp+' | '+blk)};
+ q('ص61 أب وأم وابن وجد وجدة وابن ابن وبنت ابن',{father:1,mother:1,sons:1,gf:1,gm_m:1,gsons:1,gdaughters:1},'6:father=1/6,mother=1/6,sons=2/3','gdaughters,gf,gm_m,gsons');
+ q('ص62 أم وأب وإخوة',{mother:1,father:1,fb:1,pb:1,mb:1},'6:father=5/6,mother=1/6','fb,mb,pb');
+ q('ص62 بنتان وأخت لأب وأخت لأم وابن أخ وعم وابن عم',{daughters:2,ps:1,ms:1,nfb:1,ufb:1,cfb:1},'3:daughters=2/3,ps=1/3','cfb,ms,nfb,ufb');
+ q('ص62 زوجة و4 بنات و3 بنات ابن و5 أخوات',{wives:1,daughters:4,gdaughters:3,fs:5,ps:1,ms:1},'24:wives=1/8,daughters=2/3,fs=5/24','gdaughters,ms,ps');
+ q('ص63 زوجة وبنت وأم أم وأخ شقيق',{wives:1,daughters:1,gm_m:1,fb:1},'24:wives=1/8,gm_m=1/6,daughters=1/2,fb=5/24');
+ q('ص64 القريب المبارك',{wives:1,daughters:2,gdaughters:3,gsons:1,fb:1},'24:wives=1/8,daughters=2/3,gsons=1/12,gdaughters=1/8','fb');
+ q('ص65 زوجة وأختان وأخت لأب وابن أخ لأب',{wives:1,fs:2,ps:1,npb:1},'12:wives=1/4,fs=2/3,npb=1/12','ps');
+ q('ص58 حجب النقصان: أم وأخت شقيقة وأخت لأب وعم',{mother:1,fs:1,ps:1,ufb:1},'6:mother=1/6,fs=1/2,ps=1/6,ufb=1/6');}
