@@ -580,6 +580,96 @@ function iqrar(inp, mode, muq, acc) {
   return out;
 }
 
+
+// ================== الصلح والتخارج وبيع التركة على طريقة الجداول (م1 / م2 / م.جا) ==================
+// spec = { kind:'release'|'part', key, k, g (جزء ما يتنازل عنه من نصيبه، 1 = كله), q (جزء المتنازَل عنه الذي يأخذه أجنبي مشترٍ),
+//          dist:'prop'|'heads'|'ratio', ratio:{key:وزن}, to:[مفاتيح المستفيدين] (فارغ = كل من بقي), a (للصلح على جزء: حصة الخارج من التركة)،
+//          fixed:[{key,count,frac}] (لـ part: حصص ثابتة لوارثين آخرين) }
+function sulh(inp, mode, spec) {
+  const out = { errors: [], rows: [] };
+  const base = cpy(inp), s0 = spec.key, k = Math.max(1, Math.floor(spec.k || 1));
+  if (!(base[s0] >= k)) { out.errors.push('عدد الخارجين أكبر من عدد الورثة من هذا النوع.'); return out; }
+  const r1 = solve(base, mode);
+  if (r1.errors.length) { out.errors.push(...r1.errors); return out; }
+  const per1 = {}; r1.heirs.forEach(h => { per1[h.key] = h.per; });
+  const P = x => per1[x] || ZERO;
+  const gcdN = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) { [a, b] = [b, a % b]; } return a; };
+  const lcmB = (a, b) => (a === 0n ? b : a / gcdB(a, b) * b); const gcdB = (a, b) => { a = a < 0n ? -a : a; b = b < 0n ? -b : b; while (b) { [a, b] = [b, a % b]; } return a; };
+  const weight = key => spec.dist === 'heads' ? ONE : spec.dist === 'ratio' ? fr(Number((spec.ratio || {})[key]) > 0 ? Number(spec.ratio[key]) : 1) : P(key);
+  const rows = []; // {key,label,count,role,fin(per head),u1(per head, in base1),u2}
+  const cnt = {}; KEYS.forEach(x => { cnt[x] = base[x]; });
+  let released = ZERO, outsider = ZERO, fixedTot = ZERO;
+  const fin = {}; // key -> per-head final list entries
+  const groups = []; // {key,count,fin,role}
+  if (spec.kind === 'part') {
+    const fx = (spec.fixed || []).slice(); fx.unshift({ key: s0, count: k, frac: spec.a });
+    fx.forEach(f => { if (!(base[f.key] >= f.count)) out.errors.push('عدد غير صحيح في الحصص المحددة.'); });
+    if (out.errors.length) return out;
+    const used = {}; fx.forEach(f => { used[f.key] = (used[f.key] || 0) + f.count; fixedTot = fixedTot.add(fr(f.frac.n, f.frac.d).mul(f.count)); });
+    const rest = ONE.sub(r1.bayt).sub(fixedTot);
+    if (!rest.gt(ZERO) && !rest.isZero()) { out.errors.push('مجموع الحصص المحددة يزيد على التركة.'); return out; }
+    let W = ZERO; KEYS.forEach(x => { const c = base[x] - (used[x] || 0); if (c > 0) W = W.add(weight(x).mul(c)); });
+    if (W.isZero() && !rest.isZero()) { out.errors.push('لا يبقى وارث يأخذ الباقي بعد الحصص المحددة.'); return out; }
+    fx.forEach(f => groups.push({ key: f.key, count: f.count, fin: fr(f.frac.n, f.frac.d), role: f.key === s0 && f === fx[0] ? 'exit' : 'fix' }));
+    KEYS.forEach(x => { const c = base[x] - (used[x] || 0); if (c > 0) groups.push({ key: x, count: c, fin: rest.mul(weight(x)).div(W), role: 'rem' }); });
+    out.kind = 'part';
+  } else {
+    const g = spec.g ? fr(spec.g.n, spec.g.d) : ONE, q = spec.q ? fr(spec.q.n, spec.q.d) : ZERO;
+    released = P(s0).mul(g).mul(k);
+    const to = (spec.to && spec.to.length) ? spec.to : KEYS.filter(x => base[x] > 0);
+    let W = ZERO; const rc = {};
+    to.forEach(x => { const c = (x === s0) ? base[x] - k : base[x]; if (c > 0) { rc[x] = c; W = W.add(weight(x).mul(c)); } });
+    if (W.isZero()) { out.errors.push('لا يوجد من يشتري أو يستفيد من نصيب الخارج.'); return out; }
+    outsider = released.mul(q);
+    const get = released.sub(outsider);
+    if (!g.eq(ONE)) groups.push({ key: s0, count: k, fin: P(s0).mul(ONE.sub(g)), role: 'exit' }); else groups.push({ key: s0, count: k, fin: ZERO, role: 'exit' });
+    KEYS.forEach(x => { const c0 = base[x] - (x === s0 ? k : 0); if (c0 > 0) { const add = rc[x] ? get.mul(weight(x)).div(W) : ZERO; groups.push({ key: x, count: c0, fin: P(x).add(add), role: rc[x] ? 'rem' : 'other', add: add }); } });
+    if (!outsider.isZero()) groups.push({ key: 'outsider', count: 1, fin: outsider, role: 'out', label: 'مشترٍ أجنبي' });
+    out.kind = 'release'; out.D = released; out.q = q; out.g = g;
+  }
+  groups.forEach(x => { x.label = x.label || nm(x.key, x.count); });
+  const total = groups.reduce((a, x) => a.add(x.fin.mul(x.count)), r1.bayt);
+  if (!total.eq(ONE)) out.errors.push('تنبيه برمجي: مجموع الأنصبة ' + total.str() + ' لا يساوي 1.');
+  // ---- جداول م1 / م2 / م.جا
+  let J = 1n; groups.forEach(x => { J = lcmB(J, x.fin.d); });
+  out.groups = groups; out.base1 = r1.base; out.bayt = r1.bayt; out.J0 = Number(J);
+  out.rows = groups;
+  if (out.kind === 'release') {
+    // م1 مصحّحة حتى يكون سهم الخارج المتنازَل عنه صحيحاً ونصيبه الباقي صحيحاً
+    let t = 1n; const b1 = BigInt(r1.base);
+    const need = [P(s0).mul(out.g).mul(b1), P(s0).mul(ONE.sub(out.g)).mul(b1)];
+    need.forEach(v => { t = lcmB(t, v.d); });
+    const B1 = b1 * t;
+    const u1 = key => P(key).mul(B1);
+    const d = out.D.mul(B1); // سهام المتنازل عنها
+    const dN = Number(d.n); // صحيح بعد التصحيح
+    // م2: حصة كل واحد من الجزء المتنازل عنه (كنسبة من هذا الجزء)
+    let b2 = 1n;
+    // نسبة كل رأس من المتنازَل عنه كاملاً
+    const part = x => x.role === 'out' ? out.q : x.add.div(out.D);
+    groups.forEach(x => { if (x.role === 'rem' || x.role === 'out') b2 = lcmB(b2, part(x).d); });
+    groups.forEach(x => { x.u1 = x.key === 'outsider' ? 0 : Number(u1(x.key).n / u1(x.key).d); if (x.role === 'rem' || x.role === 'out') x.u2 = Number(part(x).mul(fr(b2)).n); });
+    const g2 = gcdN(dN, Number(b2)); const f1 = Number(b2) / g2, f2 = dN / g2;
+    // نصيب الخارج في الجامعة = (نصيبه الباقي) × f1
+    groups.forEach(x => {
+      if (x.role === 'exit') { const v = x.fin.mul(B1).mul(fr(f1)); x.uj = Number(v.n / v.d); }
+      else if (x.role === 'out') x.uj = (x.u2 || 0) * f2;
+      else x.uj = (x.u1 || 0) * f1 + ((x.role === 'rem') ? x.u2 * f2 : 0);
+    });
+    out.B1 = Number(B1); out.t = Number(t); out.d = dN; out.b2 = Number(b2); out.f1 = f1; out.f2 = f2; out.J = Number(B1) * f1;
+    const chk = groups.reduce((a, x) => a + x.uj * x.count, 0) + Number(r1.bayt.mul(fr(out.J)).n / r1.bayt.mul(fr(out.J)).d);
+    if (chk !== out.J) out.errors.push('تنبيه برمجي: مجموع الجامعة ' + chk + ' لا يساوي ' + out.J);
+  } else {
+    let b = 1n; groups.forEach(x => { b = lcmB(b, x.fin.d); });
+    out.B2 = Number(b);
+    groups.forEach(x => { x.u2 = Number(x.fin.mul(fr(b)).n); });
+    const b1 = BigInt(r1.base); let t = 1n; groups.forEach(x => { if (x.role !== 'exit') { const v = P(x.key).mul(b1); t = lcmB(t, v.d); } });
+    out.B1 = Number(b1); out.J = Number(b);
+    groups.forEach(x => { x.u1 = Number(P(x.key).mul(b1).n / P(x.key).mul(b1).d); });
+  }
+  return out;
+}
+
 // ================== الحالات الخاصة: الحمل والمفقود والخنثى والمناسخات ==================
 const SPEC = {
   child: ['sons', 'daughters', 'ولد للميت (ابن أو بنت)'],
@@ -984,6 +1074,6 @@ function munasakhaChain(p1, m1, steps) {
   return out;
 }
 
-root.MawarithEngine = { munasakhaChain, buildTable, solve, solveTanzil, solveArham, takharuj, solveHaml, solveMafqud, solveKhuntha, iqrar, munasakha, SPEC, Fr, fr, NAMES, KEYS };
+root.MawarithEngine = { munasakhaChain, buildTable, solve, solveTanzil, solveArham, takharuj, solveHaml, solveMafqud, solveKhuntha, iqrar, sulh, munasakha, SPEC, Fr, fr, NAMES, KEYS };
 if (typeof module !== 'undefined') module.exports = root.MawarithEngine;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -215,3 +215,16 @@ tkh('الزرقاني على خليل (ص408) مع تصحيح البناني: خ
  q('مشنان ص283: أم وأخت لأب وعم شقيق، تقرّ الأخت لأب بأخت شقيقة وأخت لأم',{mother:1,ps:1,ufb:1},{ps:1},{fs:1,ms:1},'12:nonemother1=4,accfs1=3,muqps1=2,accms1=1,noneufb1=2');
  q('ابن القصار (مسألة 35): ابنان يقرّ أحدهما بثالث فيعطيه ثلث ما في يده',{sons:2},{sons:1},{sons:1},'6:nonesons1=3,muqsons1=2,accsons1=1');
  q('ابن القصار (مسألة 36): ابن وحيد يقرّ بأخ فيعطيه نصف ما في يده',{sons:1},{sons:1},{sons:1},'2:muqsons1=1,accsons1=1');}
+// الصلح والتخارج وبيع التركة على طريقة الجداول: أمثلة مشنان ص255-266
+{const f=(n,d=1)=>({n,d});const q=(name,inp,sp,exp)=>{const r=E.sulh(inp,'A',sp);const g=r.errors.length?r.errors.join('|'):r.J+':'+r.groups.map(x=>x.role+x.key+x.count+'='+(r.kind==='part'?x.u2:x.uj)).join(',');
+ console.log(g===exp?'PASS':'FAIL','صلح: '+name,g===exp?'':g+' vs '+exp)};
+ q('ص255 بعدد الرؤوس',{husband:1,sons:1,daughters:1},{kind:'release',key:'husband',dist:'heads'},'8:exithusband1=0,remsons1=5,remdaughters1=3');
+ q('ص256 بنسب مختلفة',{husband:1,sons:1,daughters:1},{kind:'release',key:'husband',dist:'ratio',ratio:{sons:1,daughters:2}},'12:exithusband1=0,remsons1=7,remdaughters1=5');
+ q('ص258 ببعض السهام (النصف)',{sons:2,daughters:2},{kind:'release',key:'sons',k:1,g:f(1,2)},'24:exitsons1=4,remsons1=10,remdaughters2=5');
+ q('ص259 ببعض السهام (الثلثان)',{sons:2,daughters:2},{kind:'release',key:'sons',k:1,g:f(2,3)},'18:exitsons1=2,remsons1=8,remdaughters2=4');
+ q('ص264 بيع الأم نصيبها للأبناء',{husband:1,mother:1,sons:3,daughters:1},{kind:'release',key:'mother',to:['sons','daughters']},'84:exitmother1=0,otherhusband1=21,remsons3=18,remdaughters1=9');
+ q('ص266 بيع نصف لأجنبي',{husband:1,mother:1,sons:3,daughters:1},{kind:'release',key:'mother',to:['sons','daughters'],q:f(1,2)},'84:exitmother1=0,otherhusband1=21,remsons3=16,remdaughters1=8,outoutsider1=7');
+ q('ص261 جزء من التركة 1/4',{sons:2,daughters:1},{kind:'part',key:'sons',k:1,a:f(1,4)},'4:exitsons1=1,remsons1=2,remdaughters1=1');
+ q('ص261 جزء من التركة 1/6',{sons:2,daughters:1},{kind:'part',key:'sons',k:1,a:f(1,6)},'18:exitsons1=3,remsons1=10,remdaughters1=5');
+ q('ص262 الزوج 1/5',{husband:1,sons:1,daughters:2},{kind:'part',key:'husband',k:1,a:f(1,5)},'5:exithusband1=1,remsons1=2,remdaughters2=1');
+ q('ص263 الزوج 3/5 والابن 1/4',{husband:1,sons:1,daughters:1},{kind:'part',key:'husband',k:1,a:f(3,5),fixed:[{key:'sons',count:1,frac:f(1,4)}]},'20:exithusband1=12,fixsons1=5,remdaughters1=3');}

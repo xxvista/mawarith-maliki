@@ -424,14 +424,14 @@ function runTakh(){
 
 
 // ---------- حالات خاصة: الحمل والمفقود والخنثى والمناسخات ----------
-const sp={tab:'haml',haml:{type:'child',maxN:2},maf:{key:''},kh:{type:'child',n:1},mun:{steps:[]},iq:{muq:{},acc:{}}};
+const sp={tab:'haml',haml:{type:'child',maxN:2},maf:{key:''},kh:{type:'child',n:1},mun:{steps:[]},iq:{muq:{},acc:{}},sl:{kind:'release',key:'',k:1,g:'1',q:'0',dist:'prop',to:null,ratio:{},a:'1/4',fk:'',fc:1,ff:''}};
 const MUN_ORD=['الأولى','الثانية','الثالثة','الرابعة','الخامسة'];
 const newMunStep=()=>{const p2={};E.KEYS.forEach(k=>p2[k]=0);return{dead:'',g2:'m',p2,links:{}}};
 sp.mun.steps.push(newMunStep());
 const munEng=st=>{const p2=Object.assign({},st.p2);if(st.g2==='m')p2.husband=0;else p2.wives=0;return{deadId:st.dead,p2,mode,links:st.links}};
 const munRows=i=>{const r=E.munasakhaChain(curInput(),mode,sp.mun.steps.slice(0,i).map(munEng));return r.errors.length?null:r.rows};
 const munRowLbl=r=>`${r.label}${r.count>1?' ('+r.count+')':''} — ${r.stage?'من ورثة الميت الثاني':'من ورثة الميت الأول'}${r.stage>1?' (المسألة '+MUN_ORD[r.stage]+')':''}`;
-const SPT=[['haml','الحمل'],['mafqud','المفقود'],['kh','الخنثى'],['mun','المناسخات'],['iq','الإقرار بوارث']];
+const SPT=[['haml','الحمل'],['mafqud','المفقود'],['kh','الخنثى'],['mun','المناسخات'],['iq','الإقرار بوارث'],['sl','الصلح والبيع']];
 const selH=(id,opts,cur)=>`<select id="${id}" style="font:inherit;padding:8px;border:1px solid var(--line);border-radius:10px;width:100%;min-height:44px">${opts.map(([v,l])=>`<option value="${v}"${String(v)===String(cur)?' selected':''}>${l}</option>`).join('')}</select>`;
 const nmK=(k,c)=>E.NAMES[k][c>1?1:0];
 function curInput(){const i={};E.KEYS.forEach(k=>i[k]=val[k]);if(gender==='m')i.husband=0;else i.wives=0;return i}
@@ -484,13 +484,62 @@ function iqOut(inp){
   <div class="note"><b>نصيب المُقَرّ به:</b> ${acc}.<br><span class="small">${lost}</span></div>
   <div class="note"><b>تنبيه شرعي:</b> الإقرار لا يُثبت نسب المُقَرّ به عند المالكية ولا يغيّر نصيب من أنكر، وإنما يُعطى المُقَرّ به من حصة المُقِرّ ما كان سيُنقصه لو ثبت (ابن القصار، عيون الأدلة، المسألتان 35 و36). والجدول على طريقة محمد مشنان (ص278-283). الحكم الفقهي أن المُقِرّ الوحيد يعطي المُقَرّ به نصف ما في يده، والمُقِرّ من اثنين يعطيه ثلث ما في يده، وهذا الجدول يوافق ذلك.</div>${SYM_LEGEND}</div>`;
 }
+
+function parseFr(t){t=String(t||'').trim().replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));const m=t.match(/^(\d+)\s*\/\s*(\d+)$/);if(m&&+m[2]>0)return{n:BigInt(m[1]),d:BigInt(m[2])};if(/^\d+$/.test(t))return{n:BigInt(t),d:1n};return null}
+const SL_G=[['1','كل نصيبه'],['1/2','نصف نصيبه'],['1/3','ثلث نصيبه'],['2/3','ثلثا نصيبه'],['1/4','ربع نصيبه'],['3/4','ثلاثة أرباع نصيبه']];
+function slForm(){
+  const ks=curKeys(),i=curInput(),S=sp.sl;if(!S.key||!ks.includes(S.key))S.key=ks[0]||'';
+  const cs=i[S.key]||1;if(S.k>cs)S.k=cs;
+  const others=ks.filter(k=>!(k===S.key&&i[k]<=S.k));
+  if(!S.to)S.to=others.slice();
+  let b=`<div class="grid"><div class="fld"><label>نوع العمل</label>${selH('slKind',[['release','تخارج أو بيع نصيب (ينتقل نصيب الخارج إلى غيره)'],['part','صلح على جزء من التركة (يأخذ الخارج حصة معلومة)']],S.kind)}</div>
+  <div class="fld"><label>الوارث الخارج أو البائع</label>${selH('slKey',ks.map(k=>[k,nmK(k,1)]),S.key)}</div>
+  <div class="fld"><label>عدد الخارجين من هذا النوع</label>${selH('slK',Array.from({length:cs},(_,x)=>[x+1,x+1]),S.k)}</div></div>`;
+  const distSel=`<div class="fld"><label>يُقسَّم ما يُترك على الباقين</label>${selH('slDist',[['prop','بقدر سهامهم'],['heads','بعدد رؤوسهم'],['ratio','بنسب معينة']],S.dist)}</div>`;
+  if(S.kind==='release'){
+    b+=`<div class="grid"><div class="fld"><label>ما يتنازل عنه من نصيبه</label>${selH('slG',SL_G,S.g)}</div>
+    <div class="fld"><label>جزء المتنازَل عنه الذي يشتريه أجنبي</label>${selH('slQ',[['0','لا أجنبي'],['1/2','النصف'],['1/3','الثلث'],['1/4','الربع'],['2/3','الثلثان']],S.q)}</div>${distSel}</div>
+    <h4>من يأخذ المتنازَل عنه (المشترون أو المستفيدون)؟</h4><div class="row" style="flex-wrap:wrap;gap:10px">${others.map(k=>`<label style="min-height:44px;display:flex;align-items:center;gap:6px"><input type="checkbox" data-slto="${k}" ${S.to.includes(k)?'checked':''}> ${nmK(k,1)}</label>`).join('')}</div>`;
+  }else{
+    b+=`<div class="grid"><div class="fld"><label>ما يأخذه الخارج من التركة (كسر لكل خارج)</label><input id="slA" value="${S.a}" inputmode="text" placeholder="1/4"></div>${distSel}</div>
+    <h4>وارث آخر له حصة معلومة (اختياري)</h4><div class="grid"><div class="fld"><label>الوارث</label>${selH('slFk',[['','لا أحد'],...ks.filter(k=>k!==S.key||i[k]>S.k).map(k=>[k,nmK(k,1)])],S.fk)}</div><div class="fld"><label>حصته من التركة</label><input id="slFf" value="${S.ff}" inputmode="text" placeholder="1/4"></div></div>`;
+  }
+  if(S.dist==='ratio'){const rk=S.kind==='release'?S.to:others;b+=`<h4>النسب (لكل رأس)</h4><div class="row" style="flex-wrap:wrap;gap:10px">${rk.map(k=>`<label style="display:flex;align-items:center;gap:6px">${nmK(k,1)} <input type="number" min="1" style="width:70px;min-height:44px" data-slr="${k}" value="${S.ratio[k]||1}"></label>`).join('')}</div>`}
+  return b+`<div class="row" style="margin-top:10px"><button class="btn" id="spGo">احسب</button></div>`;
+}
+function slOut(inp){
+  const S=sp.sl,g=parseFr(S.g),q=parseFr(S.q);
+  const spc={kind:S.kind,key:S.key,k:S.k,dist:S.dist,ratio:S.ratio,to:S.to,g:g,q:q};
+  if(S.kind==='part'){const a=parseFr(S.a);if(!a){return `<div class="err">اكتب الحصة كسراً مثل 1/4.</div>`}spc.a=a;spc.fixed=[];if(S.fk){const f=parseFr(S.ff);if(!f)return `<div class="err">اكتب حصة الوارث الآخر كسراً مثل 1/4.</div>`;spc.fixed.push({key:S.fk,count:1,frac:f})}}
+  const r=E.sulh(inp,mode,spc);
+  if(r.errors.length)return `<div class="err">${r.errors.join('<br>')}</div>`;
+  const lab=x=>`${x.label}${x.count>1?' ('+x.count+')':''}`;
+  let t;
+  if(r.kind==='release'){
+    const mk=x=>x.role==='exit'?'ص':x.role==='out'?'-':x.u1;
+    t=`<div class="tbl"><table><tr><th rowspan="2">الوارث</th><th>م1 (قبل التخارج)</th><th>م2 (من يأخذ المتنازَل عنه)</th><th rowspan="2">م.جا (الجامعة)</th></tr>
+    <tr><th>الأصل ${r.B1}${r.t>1?' (بعد التصحيح ×'+r.t+')':''} <span class="small">× ${r.f1}</span></th><th>الأصل ${r.b2} <span class="small">× ${r.f2}</span></th></tr>
+    ${r.groups.map(x=>`<tr><td><b>${lab(x)}</b></td><td class="num">${x.role==='out'?'-':x.u1}${x.role==='exit'?' <b>(ص)</b>':''}</td><td class="num">${x.u2!=null?x.u2:'-'}</td><td class="num"><b>${x.uj===0?'-':x.uj}</b></td></tr>`).join('')}
+    <tr><td>المجموع</td><td class="num">${r.B1}</td><td class="num">${r.b2}</td><td class="num"><b>${r.J}</b></td></tr></table></div>
+    <div class="note">سهام الخارج المتنازَل عنها في م1 = <b>${r.d}</b>، وأصل م2 = <b>${r.b2}</b>: ${r.d%r.b2===0?'ينقسم أحدهما على الآخر':(r.b2%r.d===0?'يتداخلان':'تباين أو توافق')}. نصيب كل وارث في الجامعة = نصيبه في م1 × ${r.f1} + نصيبه في م2 × ${r.f2}.${r.groups.some(x=>x.role==='exit'&&x.uj>0)?' ويبقى للخارج ما لم يتنازل عنه (× '+r.f1+').':''}</div>`;
+  }else{
+    t=`<div class="tbl"><table><tr><th>الوارث</th><th>م1 (قبل الصلح)</th><th>م2 (بعد الصلح)</th></tr>
+    ${r.groups.map(x=>`<tr><td><b>${lab(x)}</b>${x.role==='exit'?' <b>(ص)</b>':''}</td><td class="num">${x.u1}</td><td class="num"><b>${x.u2}</b></td></tr>`).join('')}
+    <tr><td>المجموع</td><td class="num">${r.B1}</td><td class="num"><b>${r.B2}</b></td></tr></table></div>
+    <div class="note">الخارج (ص) يأخذ الحصة التي اتفق عليها من التركة كلها، ويقتسم الباقون الباقي ${S.dist==='prop'?'بقدر سهامهم':S.dist==='heads'?'بعدد رؤوسهم':'بالنسب المعينة'}. فأصل م2 هو الجامعة، ولا حاجة إلى ضرب.</div>`;
+  }
+  const fin=r.groups.map(x=>`<tr><td><b>${lab(x)}</b></td><td class="num frac">${F(x.fin)}</td><td class="num">${pct(x.fin)}</td></tr>`).join('');
+  return `<div class="card"><h2>${S.kind==='part'?'الصلح على جزء من التركة':'التخارج أو بيع النصيب'}</h2>${t}
+  <h3>النصيب النهائي لكل واحد</h3><div class="tbl"><table><tr><th>الوارث</th><th>من التركة</th><th>النسبة</th></tr>${fin}</table></div>
+  <div class="note">الطريقة والأمثلة من كتاب محمد مشنان (ص255-266). هذا الحساب لبيان الأنصبة، ولا يُغني عن صحة العقد: رضا الخارج وبلوغه ومعلومية العوض (انظري درس التخارج).</div>${SYM_LEGEND}</div>`;
+}
 function spPicker(i){
   const st=sp.mun.steps[i];
   return GROUPS.filter(g=>g[0]!=='العصبات الأبعد').map(([t,its])=>`<div class="grp"><div class="t">${t}</div><div class="hgrid">${its.filter(([k])=>!(st.g2==='m'&&k==='husband')&&!(st.g2==='f'&&k==='wives')).map(([k,l,mx])=>`<div class="hv tile ${st.p2[k]?'has':''}"><label>${l}</label><div class="step"><button data-sk="${k}" data-i="${i}" data-d="-1" aria-label="إنقاص">−</button><output>${st.p2[k]}</output><button data-sk="${k}" data-i="${i}" data-d="1" aria-label="زيادة">+</button></div></div>`).join('')}</div></div>`).join('');
 }
 function drawSpec(){
   const t=sp.tab;
-  const seg=`<div class="seg" id="spSeg" style="display:flex;flex-wrap:wrap;margin-bottom:14px">${SPT.map(([k,l])=>`<button data-sp="${k}" class="${k===t?'on':''}" style="flex:1 1 18%">${l}</button>`).join('')}</div>`;
+  const seg=`<div class="seg" id="spSeg" style="display:flex;flex-wrap:wrap;margin-bottom:14px">${SPT.map(([k,l])=>`<button data-sp="${k}" class="${k===t?'on':''}" style="flex:1 1 15%">${l}</button>`).join('')}</div>`;
   let b='';
   const ks=curKeys();
   if(t==='haml'){
@@ -509,6 +558,8 @@ function drawSpec(){
     <div class="fld"><label>عدد الخناثى</label>${selH('khN',[[1,'خنثى واحد'],[2,'خنثيان'],[3,'ثلاثة خناثى']],sp.kh.n)}</div></div>
     <p class="small">يُضاف الخنثى (أو الخناثى، وكلهم من الجهة نفسها) إلى الورثة المدخلين في الحاسبة.</p>
     <div class="row" style="margin-top:10px"><button class="btn" id="spGo">احسب</button></div>`;
+  }else if(t==='sl'){
+    b=slForm();
   }else if(t==='iq'){
     b=`<p class="small">إقرار بعض الورثة بوارث آخر لم يوافق عليه الباقون (كأخ أو أخت). المقرّون من الورثة المأخوذين من «الحاسبة»، والمُقَرّ به يُضاف.</p><h4>من المُقِرّون؟</h4>${iqPicker('muq')}<h4>من المُقَرّ به؟</h4>${iqPicker('acc')}<div class="row" style="margin-top:10px"><button class="btn" id="spGo">احسب</button></div>`;
   }else{
@@ -545,8 +596,11 @@ $('#spBody').addEventListener('click',e=>{
   if(bt.id==='spGo')runSpec();
 });
 $('#spBody').addEventListener('change',e=>{
+  if(e.target.dataset.slto){const S=sp.sl,k=e.target.dataset.slto;S.to=(S.to||[]).filter(x=>x!==k);if(e.target.checked)S.to.push(k);return}
+  if(e.target.dataset.slr){sp.sl.ratio[e.target.dataset.slr]=+e.target.value||1;return}
   const id=e.target.id;if(!id)return;
   if(id==='hmType')sp.haml.type=e.target.value;else if(id==='hmMax')sp.haml.maxN=+e.target.value;else if(id==='mfKey')sp.maf.key=e.target.value;else if(id==='khType')sp.kh.type=e.target.value;else if(id==='khN')sp.kh.n=+e.target.value;
+  else if(id.startsWith('sl')){const S=sp.sl,v=e.target.value;if(id==='slKind'){S.kind=v}else if(id==='slKey'){S.key=v;S.to=null;S.k=1}else if(id==='slK')S.k=+v;else if(id==='slG')S.g=v;else if(id==='slQ')S.q=v;else if(id==='slDist')S.dist=v;else if(id==='slFk')S.fk=v;else if(id==='slA')S.a=v;else if(id==='slFf')S.ff=v;const y=window.scrollY;drawSpec();window.scrollTo(0,y)}
   else if(id.startsWith('mnDead_')){const i=+id.slice(7);sp.mun.steps[i].dead=e.target.value;sp.mun.steps[i].links={};sp.mun.steps.length=i+1;drawSpec()}
   else if(id.startsWith('mnL_')){const m=id.match(/^mnL_(\d+)_(.+)$/);sp.mun.steps[+m[1]].links[m[2]]=e.target.value}
 });
@@ -575,6 +629,8 @@ function runSpec(){
     <tr><td><b>المفقود (موقوف له)</b></td><td class="num">1</td><td class="num frac">${F(r.mafqudAlive)}</td><td class="num">0</td><td class="num frac">${F(r.held)}</td>${net!=null?`<td class="num">${money(r.held,net)}</td>`:''}</tr></table></div>
     <p class="small">المبلغ الموقوف <span class="frac">${F(r.held)}</span> يبقى محفوظاً: إن ظهر المفقود حياً أخذ نصيبه (<span class="frac">${F(r.mafqudAlive)}</span>) ويُردّ الباقي إلى الورثة. وإن حكم القاضي بموته أخذ الورثة الأحياء تمام نصيبهم في عمود «إن كان ميتاً».</p>
     <div class="note">مدة الانتظار عند المالكية: إن غلبت السلامة فيُنتظر بلوغ سبعين سنة من ولادته على المشهور. وفي قانون الأسرة الجزائري (المادة 109) يُقدِّر القاضي المدة بعد مضي أربع سنوات. وإن كان المفقود <b>مورِّثاً</b> فلا يُقسَّم ماله حتى يحكم القاضي بموته.</div></div>`;
+  }else if(t==='sl'){
+    $('#spOut').innerHTML=slOut(inp);return;
   }else if(t==='iq'){
     $('#spOut').innerHTML=iqOut(inp);return;
   }else if(t==='kh'){
