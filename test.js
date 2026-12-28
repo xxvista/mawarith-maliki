@@ -243,4 +243,5 @@ tkh('الزرقاني على خليل (ص408) مع تصحيح البناني: خ
 {const q=(name,inp,g,exp)=>{const r=E.iqrarG(inp,'A',g);const s=r.errors.length?r.errors.join('|'):r.J+':'+r.rows.map(x=>x.role+x.key+x.count+'='+x.uj).join(',');
  console.log(s===exp?'PASS':'FAIL','إقرار متعدد: '+name,s===exp?'':s+' vs '+exp)};
  q('ص285 ابن وبنت: الابن يقر بأب والبنت تقر بابن',{sons:1,daughters:1},[{muq:{sons:1},acc:{father:1}},{muq:{daughters:1},acc:{sons:1}}],'90:muqsons1=50,muqdaughters1=18,accfather1=10,accsons1=12');
- q('ص287 زوجة وأخ وأخت: الأخ يقر بأخ والأخت بأخ لأم',{wives:1,fb:1,fs:1},[{muq:{fb:1},acc:{fb:1}},{muq:{fs:1},acc:{mb:1}}],'180:nonewives1=45,muqfb1=54,muqfs1=35,accfb1=36,accmb1=10');}
+ q('ص287 زوجة وأخ وأخت: الأخ يقر بأخ والأخت بأخ لأم',{wives:1,fb:1,fs:1},[{muq:{fb:1},acc:{fb:1}},{muq:{fs:1},acc:{mb:1}}],'180:nonewives1=45,muqfb1=54,muqfs1=35,accfb1=36,accmb1=10');
+ q('التاج والإكليل (ابن شاس): أم وأخ، تقرّ الأم بأخ: للمُقَرّ له السدس',{mother:1,fb:1},[{muq:{mother:1},acc:{fb:1}}],'12:muqmother1=2,nonefb1=8,accfb1=2');}
