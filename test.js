@@ -195,6 +195,11 @@ const tkh=(name,inp,type,exp)=>{const r=E.solveKhuntha(inp,'A',type);const got={
 tkh('الزرقاني على خليل (ص407): ابن+خنثى: 7/12 و5/12',{sons:1},'child',{khuntha:'5/12',sons:'7/12'});
 tkh('الزرقاني على خليل (ص408): بنت+أخ+خنثى: 3 و2 و1 من 6',{daughters:1,fb:1},'child',{khuntha:'1/2',daughters:'1/3',fb:'1/6'});
 tkh('الزرقاني على خليل (ص408) مع تصحيح البناني: خنثى+أخ لأب: 3/4 و1/4',{pb:1},'child',{khuntha:'3/4',pb:'1/4'});
+tkh('الدسوقي (موانع الميراث): الأكدرية بخنثى: 45 و30 و25 و8 من 108',{husband:1,mother:1,gf:1},'fsib',{khuntha:'2/27',husband:'5/12',mother:'5/18',gf:'25/108'});
+tkh('الدسوقي (موانع الميراث): زوج وأخ لأم وأخ لأب خنثى: 84',{husband:1,mb:1},'psib',{khuntha:'8/21',husband:'13/28',mb:'13/84'});
+{const h=E.solveHaml({wives:1,father:1,mother:1},'A',{type:'child',maxN:1});const g={};h.given.forEach(x=>g[x.key]=x.share.str());
+ const ok=g.wives==='1/8'&&g.father==='1/6'&&g.mother==='1/6'&&h.held.str()==='13/24';
+ console.log(ok?'PASS':'FAIL','الدسوقي (موانع الميراث): زوجة حامل وأبوان: 3 و4 و4 ويوقف 13 من 24',ok?'':JSON.stringify(g)+h.held.str());}
 {const m=E.solveMafqud({husband:1,mother:1,fs:1,father:1},'A','father');const g={};m.rows.forEach(x=>g[x.key]=x.given.str());
  const ok=g.husband==='3/8'&&g.mother==='1/6'&&g.fs==='0'&&m.held.str()==='11/24';
  console.log(ok?'PASS':'FAIL','الزرقاني (ص404): المفقود الأب: للزوج 9/24 وللأم 4/24 ويوقف 11/24',ok?'':JSON.stringify(g)+m.held.str());}
